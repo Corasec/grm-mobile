@@ -97,12 +97,37 @@ describe('getLocationChoices', () => {
   });
 
   it('offers every region to the national committee', () => {
-    expect(getLocationChoices(national, allRegions)).toEqual({ mode: 'free', fixedRegion: null, items: allRegions });
+    const { mode, items, fixedRegion } = getLocationChoices(national, allRegions);
+    expect(mode).toBe('free');
+    expect(fixedRegion).toBeNull();
+    expect(items.map((r) => r.id)).toEqual([3, 11, 12]);
   });
 
   it('falls back to every region when the profile has no location', () => {
     expect(getLocationChoices({}, allRegions).mode).toBe('free');
-    expect(getLocationChoices({ location: { mode: 'list', regions: [] } }, allRegions).items).toEqual(allRegions);
+    expect(getLocationChoices({ location: { mode: 'list', regions: [] } }, allRegions).items.map((r) => r.id)).toEqual([
+      3, 11, 12,
+    ]);
+  });
+
+  // The dropdown hides items whose parent is not in the list: villages sent with their
+  // arrondissement as parent showed an empty list to facilitators and CLGP.
+  it('removes the parent of every location item so the dropdown shows them all', () => {
+    const withParents = [
+      { ...village, parent: 7 },
+      { ...village2, parent: 8 },
+    ];
+    const listProfile = { ...facilitator, location: { mode: 'list', regions: withParents } };
+    const freeRegions = [{ ...commune, parent: 2, parent_id: 2 }, ...withParents];
+
+    for (const items of [getLocationChoices(listProfile).items, getLocationChoices(national, freeRegions).items]) {
+      expect(items.length).toBeGreaterThan(0);
+      items.forEach((item) => {
+        expect(item).not.toHaveProperty('parent');
+        expect(item).not.toHaveProperty('parent_id');
+        expect(item.hierarchical_name).toBeTruthy();
+      });
+    }
   });
 });
 

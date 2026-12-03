@@ -65,6 +65,15 @@ export function getIssueTabs(profile: MobileProfile): IssueTab[] {
  * - list: pick one of the server-provided regions;
  * - free: pick any region of the local administrative regions (`allRegions`).
  */
+/**
+ * Region as an item of the location dropdown. ``parent`` is removed: react-native-dropdown-picker
+ * treats items having a ``parent`` as children of another item and hides them when that parent is
+ * not in the list (villages without their arrondissement), which showed an empty list.
+ */
+function toLocationItem({ parent, parent_id, ...region }: Region): Region {
+  return { ...region, hierarchical_name: region.hierarchical_name || region.name };
+}
+
 export function getLocationChoices(
   profile: MobileProfile,
   allRegions: Region[] = []
@@ -79,10 +88,10 @@ export function getLocationChoices(
     return {
       mode,
       fixedRegion: null,
-      items: regions.map((region) => ({ ...region, hierarchical_name: region.hierarchical_name || region.name })),
+      items: regions.map(toLocationItem),
     };
   }
-  return { mode: LOCATION_MODES.FREE, fixedRegion: null, items: allRegions };
+  return { mode: LOCATION_MODES.FREE, fixedRegion: null, items: allRegions.map(toLocationItem) };
 }
 
 /** Short role description, e.g. "Comité — CCGP (village)" or "Facilitateur". */
