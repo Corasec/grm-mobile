@@ -89,6 +89,8 @@
   "step_location_description": "Où cela s’est-il produit ?",
   "step_location_body": "Ici, vous devez essayer d’obtenir un lieu aussi précis que nécessaire pour résoudre le problème. Les adresses, les coins de rue, les descriptions du quartier peuvent tous être utiles. S’il s’agit d’un problème confidentiel ou sensible, sélectionnez simplement les paramètres régionaux et ne collectez aucun autre détail.",
   "step_location_dropdown_placeholder": "Tapez pour sélectionner",
+  "dropdown_search_placeholder": "Tapez pour rechercher…",
+  "dropdown_nothing_to_show": "Aucun résultat",
   "step_location_input_explanation": "Veuillez entrer des détails supplémentaires sur\nLe lieu qui pourraient aider à résoudre\nle problème (par exemple, adresse, coin de rue\nou description de l’emplacement).",
   "step_4_subtitle": "Vous avez terminé ! N’oubliez pas ce code!",
   "step_4_description": "Communique avec le citoyen : “La préoccupation a été capturée et sera attribuée à un représentant compétent. Pour suivre les progrès sur cette reclamation, veuillez utiliser le code ci-dessous. (encouragez le citoyen à écrire ou à répéter le code ci-dessous.”\n\nRappelez au plaignant combien de temps il lui faudra pour obtenir une confirmation et une résolution. En général le délai est de trois jours",

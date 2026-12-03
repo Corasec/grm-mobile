@@ -3,6 +3,7 @@ import DropDownPicker from 'react-native-dropdown-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Dimensions, Platform, View } from 'react-native';
 import { colors } from '../../utils/colors';
+import { i18n } from '../../translations/i18n';
 import { styles } from './CustomDropDownPicker.style';
 
 const screenHeight = Dimensions.get('window').height;
@@ -68,6 +69,12 @@ function CustomDropDownPicker({
         zIndexInverse={zIndexInverse}
         schema={schema}
         searchable={!!searchable}
+        // Accent-insensitive search: "seko" finds "SÉKO-KPAROU"
+        searchWithRegionalAccents
+        translation={{
+          SEARCH_PLACEHOLDER: i18n.t('dropdown_search_placeholder'),
+          NOTHING_TO_SHOW: i18n.t('dropdown_nothing_to_show'),
+        }}
         disabled={disabled}
         onOpen={() => {
           onOpen();

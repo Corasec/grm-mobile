@@ -60,6 +60,13 @@ const PrivateRoutes = () => {
     // profiles stored by older app versions are refreshed.
     if (hasMobileAccountType(profile)) {
       setProfileLoaded(true);
+      // Refresh it in the background when online, so that server changes (covered villages, fixes
+      // of the location list...) reach the phone without logging out. Offline: keep the stored one.
+      fetchMobileProfile().then((freshProfile) => {
+        if (!freshProfile?.error && hasMobileAccountType(freshProfile)) {
+          dispatch(setProfile(freshProfile));
+        }
+      });
       return;
     }
 
