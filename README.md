@@ -152,12 +152,45 @@ Follow these steps to generate a release APK file for Android.
     ./gradlew assembleRelease
     ```
 5.  The final `app-release.apk` file will be located in the `android/app/build/outputs/apk/release` folder.
+6.  Check the APK before publishing it:
+    ```bash
+    APK=android/app/build/outputs/apk/release/app-release.apk
+    keytool -printcert -jarfile $APK | grep -E "Owner|SHA256"   # Owner: CN=eMGP, O=COSO, C=BJ
+    unzip -l $APK | grep "lib/" | awk '{split($4,a,"/"); print a[2]}' | sort -u   # arm64-v8a only
+    ```
+    Expected certificate SHA-256: `3E:5D:56:C5:5B:B3:93:E2:0A:FD:BB:A9:AF:2A:5F:A9:6F:72:33:D7:A3:F0:BA:22:0C:6B:01:E4:0B:05:82:33`.
+    A different certificate means the APK cannot update the phones: do not publish it.
+
+**Universal APK (all processors).** If phones other than the Samsung A05 (32-bit ARM, x86) must be
+supported, run step 2's prebuild as `EMGP_ALL_ABIS=1 npx expo prebuild --clean`, then steps 3–4 as
+usual: the APK contains `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` (about 80 MB instead of 41 MB),
+still signed with the private key, so it updates the installed app normally.
 
 -----
 
 ## 📜 Version Updates
 
 This section details the steps taken for major project updates. It serves as a historical record and a guide for future upgrades.
+
+
+### 2026.12.03 Private signing key, arm64-only APK, in-app update (app 2.0.1)
+
+| | Up to 2.0.0 | Since 2.0.1 |
+|---|---|---|
+| Signing key | React Native template **debug key** (`android/app/debug.keystore`, public, SHA-256 `FA:C6:17:45:…:3B:9C`) | eMGP **private key** `emgp-release.keystore` (outside the repo, `~/.gradle/gradle.properties`) |
+| Processors | universal: `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` | `arm64-v8a` only (Samsung A05); universal on demand with `EMGP_ALL_ABIS=1` |
+| APK size | ~100 MB | ~41 MB |
+| Distribution | Google Drive link, manual install | dashboard *Mobile app* page; phones update themselves; public link `https://mgp.coso.gouv.bj/app/emgp.apk` |
+
+How it is done: `plugins/withReleaseSigning.js` (listed in `app.json` → `plugins`) is applied by
+`npx expo prebuild`, so it survives `--clean`. It adds the `release` signing config to
+`android/app/build.gradle`, stops a release build when the `EMGP_RELEASE_*` properties are missing
+(an APK signed with another key cannot update the phones), sets `ndk { abiFilters "arm64-v8a" }` and
+`reactNativeArchitectures=arm64-v8a` (the latter alone only covers the libraries React Native builds,
+not the prebuilt ones of the dependencies). The build commands themselves did not change.
+
+Consequence of the key change: phones on 2.0.0 had to **uninstall** it once (after sending their
+data) before installing 2.0.1. Later versions install over the previous one.
 
 
 ### 2025.03.06 Updating Project expo 43 to expo 47

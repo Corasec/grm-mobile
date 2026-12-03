@@ -10,9 +10,13 @@
  *    A release build without them fails (an APK signed with another key cannot update the installed
  *    app). Debug builds keep the debug key.
  * 2. Only the arm64-v8a native libraries are built (field phones: Samsung Galaxy A05, 64-bit ARM):
- *    the APK is about half the size of the universal one.
+ *    the APK is about half the size of the universal one. To build a universal APK (all processors),
+ *    run the prebuild with EMGP_ALL_ABIS=1 (see README, "Building the App").
  */
 const { withAppBuildGradle, withGradleProperties } = require('@expo/config-plugins');
+
+/** EMGP_ALL_ABIS=1 at prebuild time: universal APK (all processors) instead of arm64-v8a only. */
+const allAbis = () => process.env.EMGP_ALL_ABIS === '1';
 
 const SIGNING_CONFIG = `
         release {
@@ -47,12 +51,12 @@ function withReleaseSigningGradle(config) {
       );
       gradle += RELEASE_GUARD;
     }
-    if (!gradle.includes('abiFilters')) {
+    if (!allAbis() && !gradle.includes('abiFilters')) {
       // reactNativeArchitectures only covers the libraries built by React Native: also drop the
       // prebuilt ones of the other ABIs shipped in dependencies (x86, armeabi-v7a...)
       gradle = gradle.replace(/defaultConfig\s*\{/, (match) => `${match}\n        ndk { abiFilters "arm64-v8a" }`);
     }
-    if (!gradle.includes('signingConfig signingConfigs.release') || !gradle.includes('abiFilters')) {
+    if (!gradle.includes('signingConfig signingConfigs.release') || (!allAbis() && !gradle.includes('abiFilters'))) {
       throw new Error('withReleaseSigning: could not set the release signing config / ABI filter in app/build.gradle');
     }
     cfg.modResults.contents = gradle;
@@ -70,5 +74,6 @@ function withArm64Only(config) {
 }
 
 module.exports = function withReleaseSigning(config) {
-  return withArm64Only(withReleaseSigningGradle(config));
+  const signed = withReleaseSigningGradle(config);
+  return allAbis() ? signed : withArm64Only(signed);
 };
