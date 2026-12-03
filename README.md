@@ -125,6 +125,16 @@ To facilitate bug reporting and debugging, ensure that each screen displays the 
 
 Follow these steps to generate a release APK file for Android.
 
+0.  **Signing key (since 2.0.1).** Release APKs are signed with the eMGP private key
+    (`plugins/withReleaseSigning.js`, applied by `expo prebuild`). The keystore and its passwords
+    are never in the repository: `~/.gradle/gradle.properties` must contain
+    `EMGP_RELEASE_STORE_FILE` (absolute path of `emgp-release.keystore`), `EMGP_RELEASE_STORE_PASSWORD`,
+    `EMGP_RELEASE_KEY_ALIAS` (`emgp`) and `EMGP_RELEASE_KEY_PASSWORD`; otherwise the release build stops.
+    Losing the keystore means no more updates (phones would have to uninstall the app): keep backups.
+    The same plugin builds the `arm64-v8a` libraries only (field phones: Samsung Galaxy A05), which
+    halves the APK size. Increase `expo.version` and `expo.android.versionCode` in `app.json` for each
+    release, then publish the APK from the dashboard (*Mobile app* page): phones update themselves.
+
 1.  Ensure the project runs correctly in the development environment (`yarn android`).
 2.  Clean the project's dependencies:
     ```bash

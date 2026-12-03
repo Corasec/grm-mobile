@@ -273,5 +273,14 @@
   "session_rejected_message": "Votre compte a été désactivé ou votre session n'est plus valide. Contactez l'administrateur du MGP.",
   "session_rejected_unsent_data": "Des plaintes ou actions n'ont pas encore été envoyées. Elles restent sur ce téléphone et partiront quand vous vous reconnecterez avec ce compte.",
   "retry": "Réessayer",
-  "unsent_data_of_other_account": "Ce téléphone contient des données non envoyées du compte {{account}}. Reconnectez-vous avec ce compte pour les envoyer avant d'utiliser un autre compte."
+  "unsent_data_of_other_account": "Ce téléphone contient des données non envoyées du compte {{account}}. Reconnectez-vous avec ce compte pour les envoyer avant d'utiliser un autre compte.",
+  "app_update_title": "Nouvelle version disponible",
+  "app_update_version": "La version %{version} d’eMGP est disponible.",
+  "app_update_mandatory": "Cette mise à jour est obligatoire pour continuer à utiliser l’application.",
+  "app_update_now": "Mettre à jour",
+  "app_update_later": "Plus tard",
+  "app_update_install": "Installer",
+  "app_update_failed": "Le téléchargement a été interrompu. Vérifiez la connexion puis réessayez : il reprendra là où il s’est arrêté.",
+  "app_update_ready": "Téléchargement terminé. Confirmez l’installation dans la fenêtre d’Android.",
+  "app_update_data_kept": "Vos données, les plaintes non envoyées et votre connexion sont conservées."
 }
