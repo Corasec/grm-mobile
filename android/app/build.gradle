@@ -111,13 +111,22 @@ android {
 
     namespace 'com.setcobj.grmapp'
     defaultConfig {
+        ndk { abiFilters "arm64-v8a" }
         applicationId 'com.setcobj.grmapp'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "2.0.0"
+        versionCode 3
+        versionName "2.0.1"
     }
     signingConfigs {
+        release {
+            if (project.hasProperty('EMGP_RELEASE_STORE_FILE')) {
+                storeFile file(EMGP_RELEASE_STORE_FILE)
+                storePassword EMGP_RELEASE_STORE_PASSWORD
+                keyAlias EMGP_RELEASE_KEY_ALIAS
+                keyPassword EMGP_RELEASE_KEY_PASSWORD
+            }
+        }
         debug {
             storeFile file('debug.keystore')
             storePassword 'android'
@@ -132,7 +141,7 @@ android {
         release {
             // Caution! In production, you need to generate your own keystore file.
             // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
@@ -198,4 +207,12 @@ dependencies {
 if (rnVersion < versionToNumber(0, 75, 0)) {
     apply from: new File(["node", "--print", "require.resolve('@react-native-community/cli-platform-android/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir).text.trim(), "../native_modules.gradle");
     applyNativeModulesAppBuildGradle(project)
+}
+
+// eMGP: never build a release APK with the debug key (see plugins/withReleaseSigning.js)
+gradle.taskGraph.whenReady { graph ->
+    def releaseTask = graph.allTasks.any { it.name.toLowerCase().contains('release') && it.project == project }
+    if (releaseTask && !project.hasProperty('EMGP_RELEASE_STORE_FILE')) {
+        throw new GradleException("EMGP_RELEASE_* signing properties are missing from ~/.gradle/gradle.properties (see grm-mobile/README.md)")
+    }
 }

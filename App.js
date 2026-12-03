@@ -4,6 +4,7 @@ import { Provider as ReduxProvider } from "react-redux";
 import store from "./src/store";
 import "./src/translations/i18n";
 import Router from "./src/router";
+import AppUpdatePrompt from "./src/components/AppUpdatePrompt/AppUpdatePrompt";
 
 if (__DEV__) {
   // eslint-disable-next-line no-console
@@ -16,6 +17,8 @@ const App = () =>
       <ReduxProvider store={store}>
           <PaperProvider>
             <Router />
+            {/* Offers newer APKs published on the server (self-update) */}
+            <AppUpdatePrompt />
           </PaperProvider>
       </ReduxProvider>
   );
