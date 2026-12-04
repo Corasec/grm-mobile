@@ -12,7 +12,7 @@ const issueSubComponentService = new BaseService<IssueSubComponent>(localReposit
 
 export async function fetchIssueSubComponentsList(): Promise<IssueSubComponent[] | null> {
   try {
-    return await issueSubComponentService.getAll();
+    return await issueSubComponentService.getAll(null, null, null, null, true /* every row: local reads default to 20 */);
   } catch (error) {
     console.error('Error syncing issues type:', error);
   }

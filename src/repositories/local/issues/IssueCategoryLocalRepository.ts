@@ -1,6 +1,7 @@
 import { IssueCategory, IssueCategoryLocalModel } from "../../../models/issues/IssueCategory";
 import { TABLE_NAMES } from "../../../migrations/tableName";
 import { BaseLocalRepository } from "../../shared/BaseLocalRepository";
+import { normalizeParentId } from "../../../utils/issueCategories";
 
 export class IssueCategoryLocalRepository extends BaseLocalRepository<IssueCategory> {
   constructor() {
@@ -15,6 +16,8 @@ export class IssueCategoryLocalRepository extends BaseLocalRepository<IssueCateg
           assigned_department: typeof i.assigned_department === 'object' ? JSON.stringify(i.assigned_department): i.assigned_department,
           assigned_appeal_department: typeof i.assigned_appeal_department === 'object' ? JSON.stringify(i.assigned_appeal_department): i.assigned_appeal_department,
           parent: typeof i.parent === 'object' ? JSON.stringify(i.parent): i.parent,
+          // String column: a numeric id would be dropped by WatermelonDB
+          parent_id: normalizeParentId(i.parent_id ?? i.parent),
         }
       }
       return null;
@@ -33,6 +36,7 @@ export class IssueCategoryLocalRepository extends BaseLocalRepository<IssueCateg
       redirection_protocol: localModel.redirection_protocol,
       label: localModel.label,
       value: localModel.value,
+      parent_id: localModel.parent_id ?? null,
     };
   }
 }

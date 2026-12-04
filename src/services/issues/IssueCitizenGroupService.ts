@@ -14,7 +14,7 @@ const issueCitizenGroupService = new BaseService<IssueCitizenGroup>(localReposit
 
 export async function fetchIssueCitizenGroupList(): Promise<IssueCitizenGroup[] | null> {
   try {
-    const issueCitizenGroupList = await issueCitizenGroupService.getAll();
+    const issueCitizenGroupList = await issueCitizenGroupService.getAll(null, null, null, null, true /* every row: local reads default to 20 */);
     return issueCitizenGroupList;
   } catch (error) {
     console.error('Error syncing issueCitizenGroups:', error);

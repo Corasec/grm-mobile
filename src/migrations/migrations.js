@@ -27,5 +27,16 @@ export default schemaMigrations({
         }),
       ],
     },
+    {
+      // Subtype of each category, to filter "De quoi s'agit-il ?" by the chosen subtype.
+      // Existing rows get it at the next sync (reference lists are pulled in full).
+      toVersion: 4,
+      steps: [
+        addColumns({
+          table: TABLE_NAMES.issueCategory,
+          columns: [{ name: 'parent_id', type: 'string', isOptional: true }],
+        }),
+      ],
+    },
   ],
 });

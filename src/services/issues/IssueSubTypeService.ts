@@ -12,7 +12,7 @@ const issueSubTypeService = new BaseService<IssueSubType>(localRepository, remot
 
 export async function fetchIssueSubTypesList(): Promise<IssueSubType[] | null> {
   try {
-    return await issueSubTypeService.getAll();
+    return await issueSubTypeService.getAll(null, null, null, null, true /* every row: local reads default to 20 */);
   } catch (error) {
     console.error('Error syncing issues type:', error);
   }

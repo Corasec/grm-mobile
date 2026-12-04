@@ -3,6 +3,7 @@ import {
   View,
   Text,
   Platform,
+  ScrollView,
   KeyboardAvoidingView,
   TextInput as NativeTextInput,
 } from 'react-native';
@@ -99,7 +100,9 @@ export function Content({ stepOneParams, stepTwoParams, issueCommunes, profile }
   const uniqueRegion = fixedRegion;
 
   return (
-    <View>
+    // Scrollable: with a large font or screen zoom the "Next" button used to be
+    // pushed below the screen with no way to reach it (field report 2026-12-04).
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : null}>
         <View style={{ padding: 23 }}>
           <Text style={styles.stepText}>{i18n.t('step_4')}</Text>
@@ -121,7 +124,10 @@ export function Content({ stepOneParams, stepTwoParams, issueCommunes, profile }
                 value: 'id',
               }}
               searchable={true}
-              listMode="FLATLIST"
+              // Full-screen list with search: a virtualized list cannot be nested
+              // in the screen's ScrollView, and hundreds of villages need room.
+              listMode="MODAL"
+              modalTitle={i18n.t('step_location_dropdown_placeholder')}
               flatListProps={{
                 // extra tuning for large lists
                 initialNumToRender: 20,
@@ -233,7 +239,7 @@ export function Content({ stepOneParams, stepTwoParams, issueCommunes, profile }
           </Button>
         </View>
       </KeyboardAvoidingView>
-    </View>
+    </ScrollView>
   );
 }
 

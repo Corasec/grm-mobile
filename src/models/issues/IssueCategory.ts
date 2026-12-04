@@ -24,7 +24,9 @@ export interface IssueCategory extends Base {
   confidentiality_level: string,
   redirection_protocol: number,
   label: string,
-  value: number
+  value: number,
+  /** Subtype id the category belongs to (string locally, number from the server) */
+  parent_id?: string | number | null
 }
 
 export class IssueCategoryLocalModel extends Model {
@@ -46,6 +48,8 @@ export class IssueCategoryLocalModel extends Model {
   @field('label') label;
   // @ts-ignore
   @text('name') name;
+  // @ts-ignore
+  @text('parent_id') parent_id;
   // @ts-ignore
   @text('redirection_protocol') redirection_protocol;
   // @ts-ignore

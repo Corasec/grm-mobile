@@ -1,4 +1,5 @@
 import request from '../../../utils/request';
+import { fetchAllPages } from '../../../utils/pagination';
 import { BaseRemoteRepository } from '../../shared/BaseRemoteRepository';
 import { IssueAgeGroup } from '../../../models/issues/IssueAgeGroup';
 
@@ -18,20 +19,9 @@ class IssueAgeGroupRemoteRepository extends BaseRemoteRepository<IssueAgeGroup> 
   }
 
   async fetchAll(): Promise<IssueAgeGroup[]> {
-    const url = `/issues/citizen-age-groups/`;
-    const requestOptions = {
-      url,
-      method: 'GET',
-      params: new URLSearchParams({ page: '1', pageSize: '20' }),
-    };
     try {
-      const response = await request({
-        ...requestOptions,
-      });
-
-      const jsonData: any = response.data;
-      const results: IssueAgeGroup[] = jsonData.results ?? [];
-      return results;
+      // Every page: the server sends 20 items per page and ignores a client page size
+      return await fetchAllPages<IssueAgeGroup>(`/issues/citizen-age-groups/`, request);
     } catch (error) {
       console.error(error.message);
     }

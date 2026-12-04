@@ -14,7 +14,7 @@ const issueAgeGroupService = new BaseService<IssueAgeGroup>(localRepository, rem
 
 export async function fetchIssueAgeGroupList(): Promise<IssueAgeGroup[] | null> {
   try {
-    const issueAgeGroupList = await issueAgeGroupService.getAll();
+    const issueAgeGroupList = await issueAgeGroupService.getAll(null, null, null, null, true /* every row: local reads default to 20 */);
     return issueAgeGroupList;
   } catch (error) {
     console.error('Error syncing issueAgeGroups:', error);

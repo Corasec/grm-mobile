@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   ScrollView,
@@ -18,6 +18,7 @@ import { colors } from '../../../../utils/colors';
 import { styles } from './Content.styles';
 import AddAttachmentCard from "../../GRM/components/AddAttachmentCard";
 import { showToast } from '../../../../utils/utils';
+import { categoriesForSubType } from '../../../../utils/issueCategories';
 
 const theme = {
   roundness: 12,
@@ -128,7 +129,7 @@ function Content({ stepOneParams, issueCategories, issueTypes, issueSubTypes, is
   };
 
   const getCategory = (value) => {
-    const result = issueCategories.filter((obj) => obj.name === value);
+    const result = filteredCategories.filter((obj) => obj.name === value);
     const first = result?.[0];
     const _category = first
       ? {
@@ -159,8 +160,24 @@ function Content({ stepOneParams, issueCategories, issueTypes, issueSubTypes, is
 
   useEffect(() => {
     setFilteredSubTypes(selectedIssueType ? filterSubTypes() : []);
+    // Clear the chosen subtype too, not only the picker: a stale subtype of the
+    // previous type used to pass the validation.
     setPickerSubType(null);
+    setSelectedIssueSubType(null);
   }, [selectedIssueType, subTypes]);
+
+  // "De quoi s'agit-il ?" only offers the categories of the selected subtype:
+  // the category decides the committee in charge, the deadline and the confidentiality.
+  const selectedSubTypeId = selectedIssueSubType?.id ?? null;
+  const filteredCategories = useMemo(
+    () => categoriesForSubType(categories, selectedSubTypeId),
+    [categories, selectedSubTypeId]
+  );
+
+  useEffect(() => {
+    // A category chosen under another subtype no longer applies.
+    setPickerCategory(null);
+  }, [selectedSubTypeId]);
 
 
   const pickImage = async () => {
@@ -413,7 +430,8 @@ function Content({ stepOneParams, issueCategories, issueTypes, issueSubTypes, is
             zIndexInverse={2000}
             placeholder={i18n.t('step_2_placeholder_2')}
             value={pickerCategory}
-            items={categories}
+            items={filteredCategories}
+            disabled={!selectedIssueSubType}
             setPickerValue={setPickerCategory}
           />
         </View>

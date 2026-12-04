@@ -12,7 +12,7 @@ const issueCategoryService = new BaseService<IssueCategory>(localRepository, rem
 
 export async function fetchIssueCategoriesList(): Promise<IssueCategory[] | null> {
     try {
-        return await issueCategoryService.getAll();
+        return await issueCategoryService.getAll(null, null, null, null, true /* every row: local reads default to 20 */);
     } catch (error) {
         console.error('Error syncing issues categories:', error);
     }

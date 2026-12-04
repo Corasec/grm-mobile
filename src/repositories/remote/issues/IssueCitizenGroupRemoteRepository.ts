@@ -1,4 +1,5 @@
 import request from '../../../utils/request';
+import { fetchAllPages } from '../../../utils/pagination';
 import { BaseRemoteRepository } from '../../shared/BaseRemoteRepository';
 import { IssueCitizenGroup } from '../../../models/issues/IssueCitizenGroup';
 
@@ -18,20 +19,9 @@ class IssueCitizenGroupRemoteRepository extends BaseRemoteRepository<IssueCitize
   }
 
   async fetchAll(): Promise<IssueCitizenGroup[]> {
-    const url = `/issues/citizen-groups/`;
-    const requestOptions = {
-      url,
-      method: 'GET',
-      params: new URLSearchParams({ page: '1', pageSize: '20' }),
-    };
     try {
-      const response = await request({
-        ...requestOptions,
-      });
-
-      const jsonData: any = response.data;
-      const results: IssueCitizenGroup[] = jsonData.results ?? [];
-      return results;
+      // Every page: the server sends 20 items per page and ignores a client page size
+      return await fetchAllPages<IssueCitizenGroup>(`/issues/citizen-groups/`, request);
     } catch (error) {
       console.error(error.message);
     }

@@ -14,7 +14,7 @@ const issueStatusService = new BaseService<IssueStatus>(localRepository, remoteR
 
 export async function fetchIssueStatusList(): Promise<IssueStatus[]> {
   try {
-    const list = await issueStatusService.getAll();
+    const list = await issueStatusService.getAll(null, null, null, null, true /* every row: local reads default to 20 */);
     
     return list
   } catch (error) {

@@ -7,7 +7,9 @@
  * log in on the phone while such data is waiting (it would be sent under the wrong name).
  */
 
-type Listener = () => void;
+/** ``obsolete``: the server refuses this app version (an update is needed), not the account. */
+export type SessionRejection = { obsolete: boolean };
+type Listener = (rejection: SessionRejection) => void;
 const listeners = new Set<Listener>();
 
 export function onSessionRejected(listener: Listener): () => void {
@@ -15,8 +17,15 @@ export function onSessionRejected(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-export function notifySessionRejected(): void {
-  listeners.forEach((listener) => listener());
+export function notifySessionRejected(rejection: SessionRejection = { obsolete: false }): void {
+  listeners.forEach((listener) => listener(rejection));
+}
+
+/** Code sent by the server when the app version is older than the last mandatory release. */
+export const APP_VERSION_OBSOLETE_CODE = 'app_version_obsolete';
+
+export function isAppVersionObsolete(data: any): boolean {
+  return !!data && typeof data === 'object' && data.code === APP_VERSION_OBSOLETE_CODE;
 }
 
 /** A 401 on a call sent with a token (not the login call itself, which answers 401 on a wrong password). */
