@@ -272,6 +272,8 @@
   "session_rejected_title": "Session refusée par le serveur",
   "session_rejected_message": "Votre compte a été désactivé ou votre session n'est plus valide. Contactez l'administrateur du MGP.",
   "session_rejected_unsent_data": "Des plaintes ou actions n'ont pas encore été envoyées. Elles restent sur ce téléphone et partiront quand vous vous reconnecterez avec ce compte.",
+  "app_obsolete_title": "Mise à jour nécessaire",
+  "app_obsolete_message": "Cette version d'eMGP n'est plus acceptée par le serveur. Installez la mise à jour proposée (ou téléchargez-la sur https://mgp.coso.gouv.bj/app/emgp.apk) : vos plaintes non envoyées sont conservées et partiront ensuite.",
   "retry": "Réessayer",
   "unsent_data_of_other_account": "Ce téléphone contient des données non envoyées du compte {{account}}. Reconnectez-vous avec ce compte pour les envoyer avant d'utiliser un autre compte.",
   "app_update_title": "Nouvelle version disponible",

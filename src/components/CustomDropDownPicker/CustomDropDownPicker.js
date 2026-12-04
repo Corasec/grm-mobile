@@ -12,6 +12,7 @@ function CustomDropDownPicker({
   value,
   items,
   listMode,
+  modalTitle,
   scrollViewProps = {
     nestedScrollEnabled: true,
   },
@@ -57,7 +58,8 @@ function CustomDropDownPicker({
     <View
       style={[
         styles.dropdownWrapper,
-        { minHeight: screenHeight * (dropdownVisible ? 0.4 : 0), zIndex },
+        // No room to reserve in MODAL mode: the list opens full screen
+        { minHeight: screenHeight * (dropdownVisible && effectiveListMode !== 'MODAL' ? 0.4 : 0), zIndex },
         customDropdownWrapperStyle,
         Platform.OS === 'ios' ? { zIndex: dropdownVisible ? 1 : 0 } : {},
         Platform.OS === 'android' ? { elevation: dropdownVisible ? 10 : 0 } : {},
@@ -110,6 +112,8 @@ function CustomDropDownPicker({
         setValue={(newValue) => setPickerValue(newValue)}
         setItems={(newItems) => setItems(newItems)}
         listMode={effectiveListMode}
+        modalTitle={modalTitle}
+        modalAnimationType="slide"
         scrollViewProps={scrollViewProps}
         flatListProps={effectiveFlatListProps}
       />

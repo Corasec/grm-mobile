@@ -1,4 +1,5 @@
 import request from '../../../utils/request';
+import { fetchAllPages } from '../../../utils/pagination';
 import { BaseRemoteRepository } from '../../shared/BaseRemoteRepository';
 import { IssueType } from '../../../models/issues/IssueType';
 
@@ -13,20 +14,9 @@ class IssueTypeRemoteRepository extends BaseRemoteRepository<IssueType> {
   }
 
   async fetchAll(): Promise<IssueType[]> {
-    const url = `/issues/issue-types/`;
-    const requestOptions = {
-      url,
-      method: 'GET',
-      params: new URLSearchParams({ page: '1', pageSize: '20' }),
-    };
     try {
-      const response = await request({
-        ...requestOptions,
-      });
-
-      const jsonData: any = response.data;
-      const results: IssueType[] = jsonData.results ?? []
-      return results;
+      // Every page: the server sends 20 items per page and ignores a client page size
+      return await fetchAllPages<IssueType>(`/issues/issue-types/`, request);
     } catch (error) {
       console.error(error.message);
     }

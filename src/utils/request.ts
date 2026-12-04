@@ -1,7 +1,7 @@
 import axios from "axios";
 import config from "../../config";
 import { appVersion } from "./appVersion";
-import { isSessionRejected, notifySessionRejected } from "./session";
+import { isAppVersionObsolete, isSessionRejected, notifySessionRejected } from "./session";
 
 export const client = axios.create({ baseURL: config.API_AUTH_BASE_URL });
 
@@ -12,7 +12,10 @@ const request = ({ ...options }) => {
 
     if (error.response) {
       // Account deactivated or token deleted: let the app show the blocking screen
-      if (isSessionRejected(error.response.status, error.config)) notifySessionRejected();
+      // (or app version refused by the server: the screen then asks to update)
+      if (isSessionRejected(error.response.status, error.config)) {
+        notifySessionRejected({ obsolete: isAppVersionObsolete(error.response.data) });
+      }
       // The request was made and the server responded with a status code
       // that falls out of the range of 2xx
       // console.log(error.response.data);

@@ -5,6 +5,11 @@ import store from "./src/store";
 import "./src/translations/i18n";
 import Router from "./src/router";
 import AppUpdatePrompt from "./src/components/AppUpdatePrompt/AppUpdatePrompt";
+import { applyFontScaleLimit } from "./src/utils/fontScale";
+
+// The phone's font size still applies, up to a limit, so screens keep fitting
+// (field report 2026-12-04: "Next" out of reach with a large font).
+applyFontScaleLimit();
 
 if (__DEV__) {
   // eslint-disable-next-line no-console

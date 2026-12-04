@@ -130,13 +130,16 @@ const PrivateRoutes = () => {
 
   // Account deactivated in the dashboard or token deleted: block the app without deleting anything
   const [sessionRejected, setSessionRejected] = React.useState(false);
+  // The server refuses this app version (older than the last mandatory one): update needed
+  const [appObsolete, setAppObsolete] = React.useState(false);
   const [hasUnsentData, setHasUnsentData] = React.useState(false);
   const [retrying, setRetrying] = React.useState(false);
 
   useEffect(
     () =>
-      onSessionRejected(async () => {
+      onSessionRejected(async ({ obsolete }) => {
         setSessionRejected(true);
+        setAppObsolete(obsolete);
         setHasUnsentData(await hasUnsentLocalChanges());
       }),
     []
@@ -156,12 +159,12 @@ const PrivateRoutes = () => {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: 'white' }}>
         <Text style={{ fontSize: 18, textAlign: 'center', color: colors.primary, fontWeight: '600', marginBottom: 16 }}>
-          {i18n.t('session_rejected_title')}
+          {i18n.t(appObsolete ? 'app_obsolete_title' : 'session_rejected_title')}
         </Text>
         <Text style={{ textAlign: 'center', color: colors.secondary, marginBottom: 16 }}>
-          {i18n.t('session_rejected_message')}
+          {i18n.t(appObsolete ? 'app_obsolete_message' : 'session_rejected_message')}
         </Text>
-        {hasUnsentData && (
+        {hasUnsentData && !appObsolete && (
           <Text style={{ textAlign: 'center', color: colors.error, marginBottom: 24 }}>
             {i18n.t('session_rejected_unsent_data')}
           </Text>

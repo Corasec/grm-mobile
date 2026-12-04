@@ -1,4 +1,10 @@
-import { canLogInOnThisPhone, isSessionRejected, notifySessionRejected, onSessionRejected } from './session';
+import {
+  canLogInOnThisPhone,
+  isAppVersionObsolete,
+  isSessionRejected,
+  notifySessionRejected,
+  onSessionRejected,
+} from './session';
 
 describe('isSessionRejected', () => {
   const withToken = { url: '/issues/', headers: { Authorization: 'Token abc' } };
@@ -26,6 +32,26 @@ describe('session rejected listeners', () => {
     notifySessionRejected();
 
     expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith({ obsolete: false });
+  });
+
+  it('tells when the server refuses the app version', () => {
+    const listener = jest.fn();
+    const unsubscribe = onSessionRejected(listener);
+
+    notifySessionRejected({ obsolete: true });
+    unsubscribe();
+
+    expect(listener).toHaveBeenCalledWith({ obsolete: true });
+  });
+});
+
+describe('isAppVersionObsolete', () => {
+  it('recognises the server refusal of an outdated version', () => {
+    expect(isAppVersionObsolete({ code: 'app_version_obsolete', detail: '...' })).toBe(true);
+    expect(isAppVersionObsolete({ detail: 'Invalid token.' })).toBe(false);
+    expect(isAppVersionObsolete(null)).toBe(false);
+    expect(isAppVersionObsolete('text')).toBe(false);
   });
 });
 

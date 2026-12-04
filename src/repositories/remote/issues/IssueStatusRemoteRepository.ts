@@ -1,4 +1,5 @@
 import request from '../../../utils/request';
+import { fetchAllPages } from '../../../utils/pagination';
 import config from '../../../../config';
 import { IssueStatus } from '../../../models/issues/IssueStatus';
 import { BaseRemoteRepository } from '../../shared/BaseRemoteRepository';
@@ -15,19 +16,9 @@ class IssueStatusRemoteRepository extends BaseRemoteRepository<IssueStatus> {
   }
 
   async fetchAll(): Promise<IssueStatus[]> {
-    const url = `${this.baseUrl}`;
-    const requestOptions = {
-      url,
-      method: 'GET',
-      params: new URLSearchParams({ page: '1', pageSize: '20' }),
-    };
     try {
-      const response = await request({
-        ...requestOptions,
-      });
-
-      const jsonData: any = response.data;
-      return jsonData.results ?? [];
+      // Every page: the server sends 20 items per page and ignores a client page size
+      return await fetchAllPages<IssueStatus>(`${this.baseUrl}`, request);
     } catch (error) {
       return Promise.reject({ message: error.message });
     }

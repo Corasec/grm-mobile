@@ -250,7 +250,7 @@ export class BaseService<T> {
             parentId,
             page,
             null,
-            null,
+            allPages,
             extraQueries
           );
 
@@ -269,7 +269,7 @@ export class BaseService<T> {
           parentId,
           page,
           null,
-          null,
+          allPages,
           extraQueries
         );
         return getAllResponse.results;
