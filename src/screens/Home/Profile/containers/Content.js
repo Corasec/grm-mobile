@@ -1,4 +1,4 @@
-import UserAvatar from '@muhzi/react-native-user-avatar';
+import UserAvatar from '../../../../components/UserAvatar/UserAvatar';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
