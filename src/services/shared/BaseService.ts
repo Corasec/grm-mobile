@@ -5,7 +5,7 @@ import { BaseLocalRepository, LocalGetAllEventInfo, LatestValueAtCurrentPage } f
 import { BaseRemoteRepository } from '../../repositories/shared/BaseRemoteRepository';
 import { SortOrder } from '@nozbe/watermelondb/QueryDescription';
 import { TABLE_NAMES } from '../../migrations/tableName';
-import { deleteAsync } from 'expo-file-system';
+import { deleteAsync } from 'expo-file-system/legacy';
 import { SyncStatus } from '@nozbe/watermelondb/Model';
 import { databaseServiceInstance } from '../../utils/storageManager';
 import type { OfflinePagingInitialTrackingInfo, OfflinePaginatedListRequestControls } from './types';

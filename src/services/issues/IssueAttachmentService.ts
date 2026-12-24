@@ -11,7 +11,7 @@ import {
   copyAsync,
   makeDirectoryAsync,
   documentDirectory,
-} from 'expo-file-system';
+} from 'expo-file-system/legacy';
 import { SyncStatus } from '@nozbe/watermelondb/Model';
 
 const localRepository = new IssueAttachmentLocalRepository();

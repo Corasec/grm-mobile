@@ -17,7 +17,7 @@ import { IssueCitizenGroupLocalModel } from '../models/issues/IssueCitizenGroup'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Database } from '@nozbe/watermelondb';
-import { deleteAsync, documentDirectory } from 'expo-file-system';
+import { deleteAsync, documentDirectory } from 'expo-file-system/legacy';
 import { INITIAL_DATA_FETCHED_STORAGE_KEY } from './constants';
 
 const DB_NAME = 'grm-db';
