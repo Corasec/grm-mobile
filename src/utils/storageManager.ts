@@ -18,6 +18,8 @@ import { IssueCitizenGroupLocalModel } from '../models/issues/IssueCitizenGroup'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Database } from '@nozbe/watermelondb';
+import { deleteAsync, documentDirectory } from 'expo-file-system';
+import { INITIAL_DATA_FETCHED_STORAGE_KEY } from './constants';
 
 const DB_NAME = 'grm-db';
 enablePromise(true);
@@ -76,6 +78,22 @@ export async function hasUnsentLocalChanges(): Promise<boolean> {
     console.error(error);
     return false;
   }
+}
+
+/**
+ * Erase the data of the previous account (shared phone): local database, including the date of
+ * the last sync, so the next sync is a full one; attachment files; initial data flag, so the
+ * regions of the new account are loaded again. Throws when the database cannot be reset.
+ */
+export async function purgeLocalData(): Promise<void> {
+  await databaseServiceInstance.initDB();
+  const database = databaseServiceInstance.database;
+  if (!database) throw new Error('Local database not available');
+  await database.write(() => database.unsafeResetDatabase());
+  if (documentDirectory) {
+    await deleteAsync(`${documentDirectory}issues`, { idempotent: true }).catch(() => undefined);
+  }
+  await AsyncStorage.removeItem(INITIAL_DATA_FETCHED_STORAGE_KEY);
 }
 
 export const storeData = async (key, value) => {

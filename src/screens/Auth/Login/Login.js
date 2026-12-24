@@ -16,8 +16,14 @@ import EADLLogo from '../../../../assets/eadl-logo.svg';
 import styles from './Login.style';
 import MESSAGES from '../../../utils/formErrorMessages';
 import { emailRegex } from '../../../utils/formUtils';
-import { canLogInOnThisPhone, LOCAL_DATA_OWNER_KEY, normalizeAccount } from '../../../utils/session';
-import { getData, hasUnsentLocalChanges, storeData } from '../../../utils/storageManager';
+import {
+  canLogInOnThisPhone,
+  LOCAL_DATA_OWNER_ID_KEY,
+  LOCAL_DATA_OWNER_KEY,
+  mustPurgeLocalData,
+  normalizeAccount,
+} from '../../../utils/session';
+import { getData, hasUnsentLocalChanges, purgeLocalData, storeData } from '../../../utils/storageManager';
 import { fetchAuthCredentials } from '../../../services/authService';
 import { i18n } from "../../../translations/i18n";
 import { colors } from '../../../utils/colors';
@@ -64,7 +70,21 @@ function Login()
       return;
     }
 
+    // Shared phone: erase the data of the previous account before the first sync of this one
+    const ownerId = await getData(LOCAL_DATA_OWNER_ID_KEY);
+    if (mustPurgeLocalData(ownerId, owner, response.user_id, data?.email, await hasUnsentLocalChanges())) {
+      try {
+        await purgeLocalData();
+      } catch (error) {
+        console.error(error);
+        setResponseError(i18n.t('local_data_purge_failed'));
+        setLoading(false);
+        return;
+      }
+    }
+
     await storeData(LOCAL_DATA_OWNER_KEY, normalizeAccount(data?.email));
+    await storeData(LOCAL_DATA_OWNER_ID_KEY, response.user_id);
     setLoading(false);
     dispatch(login(
       response,

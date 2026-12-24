@@ -47,3 +47,29 @@ export function canLogInOnThisPhone(owner: string | null, username: string, hasU
   if (!owner || !hasUnsentData) return true;
   return normalizeAccount(owner) === normalizeAccount(username);
 }
+
+/** Server id of the account the local data belongs to (set at each successful login). */
+export const LOCAL_DATA_OWNER_ID_KEY = 'local_data_owner_id';
+
+/**
+ * Whether the local data must be erased before ``userId`` uses the phone: it belongs to another
+ * account (shared phone). The sync only pulls what changed since the last sync of the previous
+ * account, so the new account would miss its older issues, and the previous account's issues
+ * (complainant contacts included) would stay on the phone. Unsent data is never erased: another
+ * account cannot log in while it is waiting (see ``canLogInOnThisPhone``).
+ *
+ * ``ownerId`` unknown (last login made by an older app version): fall back on the identifier typed
+ * at that login; if that is unknown too, erase only when nothing is waiting to be sent.
+ */
+export function mustPurgeLocalData(
+  ownerId: string | number | null | undefined,
+  owner: string | null | undefined,
+  userId: string | number,
+  username: string,
+  hasUnsentData: boolean
+): boolean {
+  if (hasUnsentData) return false;
+  if (ownerId !== null && ownerId !== undefined && ownerId !== '') return String(ownerId) !== String(userId);
+  if (owner) return normalizeAccount(owner) !== normalizeAccount(username);
+  return true;
+}

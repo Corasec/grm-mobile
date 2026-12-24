@@ -202,5 +202,6 @@
   "app_update_install": "Install",
   "app_update_failed": "The download was interrupted. Check the connection and try again: it will resume where it stopped.",
   "app_update_ready": "Download complete. Confirm the installation in the Android window.",
-  "app_update_data_kept": "Your data, unsent issues and session are kept."
+  "app_update_data_kept": "Your data, unsent issues and session are kept.",
+  "local_data_purge_failed": "The data of the previous account could not be erased from this phone. Restart the app and try again."
 }

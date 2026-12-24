@@ -284,5 +284,6 @@
   "app_update_install": "Installer",
   "app_update_failed": "Le téléchargement a été interrompu. Vérifiez la connexion puis réessayez : il reprendra là où il s’est arrêté.",
   "app_update_ready": "Téléchargement terminé. Confirmez l’installation dans la fenêtre d’Android.",
-  "app_update_data_kept": "Vos données, les plaintes non envoyées et votre connexion sont conservées."
+  "app_update_data_kept": "Vos données, les plaintes non envoyées et votre connexion sont conservées.",
+  "local_data_purge_failed": "Les données du compte précédent n'ont pas pu être effacées de ce téléphone. Redémarrez l'application et réessayez."
 }
