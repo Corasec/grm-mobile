@@ -55,6 +55,8 @@ export interface Issue extends Base {
   description: string;
   id: string;
   intake_date: string;
+  // Date (YYYY-MM-DD) after which the server escalates the issue; null when closed or no deadline
+  deadline?: string | null;
   issue_location_id: number;
   issue_sub_type: Base;
   issue_type: Base;
@@ -114,6 +116,8 @@ export class IssueLocalModel extends Model {
   @text('description') description;
   // @ts-ignore
   @text('intake_date') intake_date;
+  // @ts-ignore
+  @text('deadline') deadline;
   // @ts-ignore
   @field('issue_location_id') issue_location_id;
   // @ts-ignore

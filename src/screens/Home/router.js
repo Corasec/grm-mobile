@@ -36,6 +36,11 @@ import IssueHistory from './IssueHistory/IssueHistory';
 import Profile from './Profile/Profile';
 import { Icon } from "react-native-elements";
 import SearchBarGrm from './SearchBarGrm/SearchBarGrm';
+import Attention from './Attention';
+import { useAttention } from '../../hooks/useAttention';
+import { markSeen } from '../../services/attentionService';
+import { closedKey, receivedKey } from '../../utils/attention';
+import { isIssueClosed } from '../../utils/issueStatus';
 
 const iconConfig = {
   focused: {
@@ -69,9 +74,29 @@ const customHeaderOptions = (label) => ({
   },
 });
 
+/** Bell of the home screen: number of items "to handle" (see Attention). */
+function AttentionBell({ navigation }) {
+  const { count } = useAttention();
+  return (
+    <Pressable
+      onPress={() => navigation.navigate('Attention')}
+      style={{ marginRight: 18 }}
+      accessibilityLabel={i18n.t('attention_title')}
+    >
+      <Icon type="ionicon" color={colors.primary} size={32} name="notifications-outline" />
+      {count > 0 && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 const customHeaderRightIcon = ({ navigation }) => ({
   headerRight: () => (
       <View style={styles.iconContainer}>
+        <AttentionBell navigation={navigation} />
         <Pressable
           onPress={() => {
             navigation.navigate('SearchBarGrm')
@@ -90,6 +115,19 @@ const styles = StyleSheet.create({
   icon: {
     paddingLeft: 10
   },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -8,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 4,
+    backgroundColor: colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: 'white', fontSize: 11, fontWeight: '700' },
   iconContainer: {
     flexDirection: "row",
     justifyContent: "space-evenly",
@@ -122,6 +160,11 @@ function DashboardStackScreen() {
         })
         }
         component={GRM}
+      />
+      <HomeStack.Screen
+        name="Attention"
+        component={Attention}
+        options={() => customHeaderOptions(i18n.t('attention_title'))}
       />
       <HomeStack.Screen
         name="CitizenReportIntro"
@@ -269,6 +312,14 @@ function NotificationsStackScreen() {
 function IssueDetailTabsStack(props) {
   const issue = props.route.params.item;
   const {updateIssue} = props.route.params;
+
+  // Opening an issue counts as having seen it in "To handle"
+  React.useEffect(() => {
+    if (!issue?.id) return;
+    markSeen(isIssueClosed(issue.status) ? [receivedKey(issue), closedKey(issue)] : [receivedKey(issue)]).catch(
+      () => undefined
+    );
+  }, [issue?.id]);
 
   return (
     <TopTab.Navigator

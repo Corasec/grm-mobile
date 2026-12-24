@@ -17,6 +17,8 @@ export const issueTableSchema: TableSchema = tableSchema({
     { name: 'deleted_date', type: 'string', isOptional: true },
     { name: 'description', type: 'string' },
     { name: 'escalated_date', type: 'string', isOptional: true },
+    // Date (YYYY-MM-DD) after which the server escalates the issue (sent by the server)
+    { name: 'deadline', type: 'string', isOptional: true },
     { name: 'intake_date', type: 'string', isOptional: true, isIndexed: true }, // DEFAULT CURRENT_TIMESTAMP
     { name: 'issue_location', type: 'string' },
     { name: 'issue_type', type: 'string', isOptional: true },

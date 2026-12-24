@@ -42,7 +42,29 @@ export class SyncService {
     this.childSyncables = [];
   }
 
+  private syncListeners = new Set<() => void>();
+
+  /** Called after each synchronisation attempt (done or not), e.g. to refresh the reminders. */
+  onSyncFinished(listener: () => void): () => void {
+    this.syncListeners.add(listener);
+    return () => this.syncListeners.delete(listener);
+  }
+
   async syncAll(): Promise<void> {
+    try {
+      await this.runSync();
+    } finally {
+      this.syncListeners.forEach((listener) => {
+        try {
+          listener();
+        } catch (error) {
+          console.log('Sync listener error', error);
+        }
+      });
+    }
+  }
+
+  private async runSync(): Promise<void> {
     console.log('SYNCING ALL');
     if (!databaseServiceInstance.database) {
       throw new Error('Database not initialized. Call initDB() first.');

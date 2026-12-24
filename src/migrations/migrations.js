@@ -41,8 +41,13 @@ export default schemaMigrations({
     {
       // Files linked to their step: identifier of each step (given by the app, even offline),
       // carried by its files; step id sent back by the server. Existing rows stay unlinked.
+      // Deadline of each issue, for the "deadline approaching" notifications.
       toVersion: 5,
       steps: [
+        addColumns({
+          table: TABLE_NAMES.issue,
+          columns: [{ name: 'deadline', type: 'string', isOptional: true }],
+        }),
         addColumns({
           table: TABLE_NAMES.issueComment,
           columns: [{ name: 'client_id', type: 'string', isOptional: true }],

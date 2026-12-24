@@ -285,5 +285,46 @@
   "app_update_failed": "Le téléchargement a été interrompu. Vérifiez la connexion puis réessayez : il reprendra là où il s’est arrêté.",
   "app_update_ready": "Téléchargement terminé. Confirmez l’installation dans la fenêtre d’Android.",
   "app_update_data_kept": "Vos données, les plaintes non envoyées et votre connexion sont conservées.",
-  "local_data_purge_failed": "Les données du compte précédent n'ont pas pu être effacées de ce téléphone. Redémarrez l'application et réessayez."
+  "local_data_purge_failed": "Les données du compte précédent n'ont pas pu être effacées de ce téléphone. Redémarrez l'application et réessayez.",
+  "attention_title": "À traiter",
+  "attention_reminders": "Relances",
+  "attention_due_today": "Échéance aujourd'hui",
+  "attention_due_next": "Échéance au prochain jour ouvré",
+  "attention_due_hint": "Passé son échéance, la plainte remonte automatiquement au niveau supérieur.",
+  "attention_received": "Nouvelles plaintes reçues",
+  "attention_closed": "Vos plaintes résolues ou rejetées",
+  "attention_closed_hint": "Informez le plaignant de l'issue.",
+  "attention_deadline": "Échéance :",
+  "attention_mark_read": "Marquer comme lue",
+  "attention_mark_all_seen": "Tout marquer vu",
+  "attention_unsent": "Des données ne sont pas encore envoyées. Connectez-vous à internet pour qu'elles soient synchronisées.",
+  "attention_empty": "Rien à traiter pour le moment.",
+  "notification_channel_name": "Rappels et échéances",
+  "notif_due_today_title": "Échéance aujourd'hui",
+  "notif_due_today_body": {
+    "one": "1 plainte arrive à échéance aujourd'hui.",
+    "other": "{{count}} plaintes arrivent à échéance aujourd'hui."
+  },
+  "notif_due_tomorrow_title": "Échéance proche",
+  "notif_due_tomorrow_body": {
+    "one": "1 plainte arrive à échéance au prochain jour ouvré.",
+    "other": "{{count}} plaintes arrivent à échéance au prochain jour ouvré."
+  },
+  "notif_received_title": "Nouvelles plaintes",
+  "notif_received_body": {
+    "one": "1 nouvelle plainte reçue.",
+    "other": "{{count}} nouvelles plaintes reçues."
+  },
+  "notif_closed_title": "Plaintes clôturées",
+  "notif_closed_body": {
+    "one": "1 plainte que vous avez enregistrée a été résolue ou rejetée : informez le plaignant.",
+    "other": "{{count}} plaintes que vous avez enregistrées ont été résolues ou rejetées : informez les plaignants."
+  },
+  "notif_reminder_title": "Relance",
+  "notif_reminder_body": {
+    "one": "Vous avez reçu une relance. Ouvrez l'application pour la lire.",
+    "other": "Vous avez reçu {{count}} relances. Ouvrez l'application pour les lire."
+  },
+  "notif_unsent_title": "Données non envoyées",
+  "notif_unsent_body": "Des données attendent d'être envoyées depuis 2 jours. Connectez-vous à internet et ouvrez l'application."
 }

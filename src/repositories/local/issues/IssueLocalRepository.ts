@@ -54,6 +54,7 @@ export class IssueLocalRepository extends BaseLocalRepository<Issue> {
       created_date: localModel.created_date,
       updated_date: localModel.updated_date,
       intake_date: localModel.intake_date,
+      deadline: localModel.deadline ?? null,
       resolution_date: localModel.resolution_date ? new Date(localModel.resolution_date) : null,
       administrative_region:
         typeof localModel.administrative_region === 'string' &&

@@ -203,5 +203,46 @@
   "app_update_failed": "The download was interrupted. Check the connection and try again: it will resume where it stopped.",
   "app_update_ready": "Download complete. Confirm the installation in the Android window.",
   "app_update_data_kept": "Your data, unsent issues and session are kept.",
-  "local_data_purge_failed": "The data of the previous account could not be erased from this phone. Restart the app and try again."
+  "local_data_purge_failed": "The data of the previous account could not be erased from this phone. Restart the app and try again.",
+  "attention_title": "To handle",
+  "attention_reminders": "Reminders",
+  "attention_due_today": "Deadline today",
+  "attention_due_next": "Deadline next working day",
+  "attention_due_hint": "Past its deadline, the issue is escalated automatically to the next level.",
+  "attention_received": "New issues received",
+  "attention_closed": "Your issues resolved or rejected",
+  "attention_closed_hint": "Inform the complainant of the outcome.",
+  "attention_deadline": "Deadline:",
+  "attention_mark_read": "Mark as read",
+  "attention_mark_all_seen": "Mark all as seen",
+  "attention_unsent": "Some data has not been sent yet. Connect to the internet so that it is synchronised.",
+  "attention_empty": "Nothing to handle for now.",
+  "notification_channel_name": "Reminders and deadlines",
+  "notif_due_today_title": "Deadline today",
+  "notif_due_today_body": {
+    "one": "1 issue reaches its deadline today.",
+    "other": "{{count}} issues reach their deadline today."
+  },
+  "notif_due_tomorrow_title": "Deadline approaching",
+  "notif_due_tomorrow_body": {
+    "one": "1 issue reaches its deadline on the next working day.",
+    "other": "{{count}} issues reach their deadline on the next working day."
+  },
+  "notif_received_title": "New issues",
+  "notif_received_body": {
+    "one": "1 new issue received.",
+    "other": "{{count}} new issues received."
+  },
+  "notif_closed_title": "Issues closed",
+  "notif_closed_body": {
+    "one": "1 issue you recorded was resolved or rejected: inform the complainant.",
+    "other": "{{count}} issues you recorded were resolved or rejected: inform the complainant."
+  },
+  "notif_reminder_title": "Reminder",
+  "notif_reminder_body": {
+    "one": "You received a reminder. Open the app to read it.",
+    "other": "You received {{count}} reminders. Open the app to read them."
+  },
+  "notif_unsent_title": "Data not sent",
+  "notif_unsent_body": "Data has been waiting to be sent for 2 days. Connect to the internet and open the app."
 }
