@@ -17,6 +17,9 @@ import { INITIAL_DATA_FETCHED_STORAGE_KEY } from '../utils/constants';
 import { hasMobileAccountType } from '../utils/account';
 import { databaseServiceInstance, getData, hasUnsentLocalChanges, storeData } from '../utils/storageManager';
 import { onSessionRejected } from '../utils/session';
+import notifee, { EventType } from '@notifee/react-native';
+import { useNavigation } from '@react-navigation/native';
+import { clearAttention, refreshAttention } from '../services/attentionService';
 
 const { width } = Dimensions.get('screen');
 
@@ -37,6 +40,40 @@ const PrivateRoutes = () => {
   const [profileLoaded, setProfileLoaded] = React.useState(false);
   const [profileError, setProfileError] = React.useState<Error | null>(null);
   const { profile } = useSelector((state: any) => state.get('authentication').toObject());
+  const navigation = useNavigation<any>();
+
+  // "To handle" list and phone notifications: recomputed after each synchronisation and at start;
+  // cleared at logout (nothing of the account stays planned on the phone).
+  useEffect(() => {
+    if (!dbReady) return;
+    refreshAttention();
+    const stopListening = syncServiceInstance.onSyncFinished(() => refreshAttention());
+    return stopListening;
+  }, [dbReady]);
+
+  useEffect(() => () => {
+    clearAttention();
+  }, []);
+
+  // Tapping a notification opens "To handle"
+  useEffect(() => {
+    if (!dbReady) return;
+    const openAttention = () => navigation.navigate('Main', { screen: 'Home', params: { screen: 'Attention' } });
+    let cancelled = false;
+    notifee
+      .getInitialNotification()
+      .then((initial) => {
+        if (initial && !cancelled) setTimeout(openAttention, 500);
+      })
+      .catch(() => undefined);
+    const stop = notifee.onForegroundEvent(({ type }) => {
+      if (type === EventType.PRESS) openAttention();
+    });
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [dbReady]);
 
   const fetchConstants = async () => {
     const hasInitialData = await getData(INITIAL_DATA_FETCHED_STORAGE_KEY);
