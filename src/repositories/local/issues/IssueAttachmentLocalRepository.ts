@@ -33,7 +33,10 @@ export class IssueAttachmentLocalRepository extends BaseLocalRepository<IssueAtt
         // is_audio: /\.(3gp|mp3|wav|m4a|aac)$/i.test(filename),
         parent_id: String(parentId ?? i?.issue?.id ?? ''),
         // keep the cleaned-up remote path
-        url: i.file
+        url: i.file,
+        // Step the file documents (server step id), and the identifier sent by the phone
+        step_id: i.comment != null && typeof i.comment !== 'object' ? String(i.comment) : i.step_id ?? null,
+        step_client_id: i.step_client_id || null,
       };
     }
     
@@ -51,6 +54,8 @@ export class IssueAttachmentLocalRepository extends BaseLocalRepository<IssueAtt
       parent_id: localModel.parent_id,
       file_name: localModel.file_name,
       description: localModel.description ?? '',
+      step_client_id: localModel.step_client_id ?? null,
+      step_id: localModel.step_id ?? null,
     };
   }
 }

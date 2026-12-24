@@ -12,5 +12,6 @@ export const issueCommentTableSchema: TableSchema = tableSchema({
     { name: 'updated_date', type: 'number' },
     { name: 'user', type: 'string' },
     { name: 'parent_id', type: 'string', isIndexed: true },
+    { name: 'client_id', type: 'string', isOptional: true },
   ],
 });

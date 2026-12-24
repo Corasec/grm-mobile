@@ -22,6 +22,7 @@ export class IssueCommentLocalRepository extends BaseLocalRepository<IssueCommen
         created_date: ic.created_date,
         updated_date: ic.updated_date,
         deleted_date: ic.deleted_date,
+        client_id: ic.client_id ?? null,
       };
     }
 
@@ -40,6 +41,7 @@ export class IssueCommentLocalRepository extends BaseLocalRepository<IssueCommen
           : localModel.user,
       created_date: localModel.created_date,
       due_date: localModel.due_date,
+      client_id: localModel.client_id ?? null,
     };
   }
 }

@@ -9,6 +9,7 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import moment from 'moment';
 import { styles } from './Content.styles';
@@ -24,6 +25,11 @@ import { IssueComment } from '../../../../models/issues/IssueComment';
 import RecordingCard from '../../GRM/components/RecordingCard';
 import { Icon } from 'react-native-elements';
 import { setNewCommentsFlag } from '../../../../store/ducks/global.duck';
+import { useIssueAttachments } from '../../../../hooks/issues/useIssueAttachments';
+import { filesOfStep, isAudioFile, newStepClientId } from '../../../../utils/stepFiles';
+
+// Where a file can be shown from: signed server link, downloaded copy or local file not sent yet
+const fileUri = (file) => file?.file ?? (file?.local_url ? file.local_url : file?.url);
 
 const theme = {
   roundness: 12,
@@ -45,6 +51,8 @@ function Content({ issue }) {
     createIssueComment,
     refreshComments,
   } = useIssueComments(issue.id);
+  // Files of the issue, shown under the step they document
+  const { issueAttachmentsList, reloadAttachments } = useIssueAttachments(String(issue.id));
   const { profile, session } = useSelector((state: any) => state.get('authentication').toObject());
   const { issueStatusList } = useIssueStatus();
   // A resolved or rejected issue can no longer receive comments (the server refuses them too)
@@ -86,6 +94,41 @@ function Content({ issue }) {
     [hasMore, loadingMore, loading, loadMore]
   );
 
+  // Thumbnails of the photos, icons for recordings and documents
+  const renderStepFiles = (files) => {
+    if (!files.length) return null;
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+        {files.map((file) => {
+          const uri = fileUri(file);
+          const audio = isAudioFile(file);
+          return (
+            <View
+              key={file.id}
+              style={{
+                width: 56,
+                height: 56,
+                marginRight: 8,
+                marginBottom: 4,
+                borderRadius: 8,
+                overflow: 'hidden',
+                backgroundColor: '#eeeeee',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {!audio && uri ? (
+                <Image source={{ uri }} style={{ width: 56, height: 56 }} resizeMode="cover" />
+              ) : (
+                <Icon name={audio ? 'microphone' : 'file'} type="font-awesome" size={22} color={colors.primary} />
+              )}
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
   const renderItem = ({ item, index }) => {
     return (
       <View key={index} style={styles.commentCard}>
@@ -100,6 +143,7 @@ function Content({ issue }) {
             {item.comment}
           </Text>
           <Text style={styles.dateLabel}>{moment(item.due_date).format('LLL')}</Text>
+          {renderStepFiles(filesOfStep(item, issueAttachmentsList))}
         </TouchableOpacity>
       </View>
     );
@@ -109,6 +153,7 @@ function Content({ issue }) {
     if (commentText.length === 0) return;
     const newComment: IssueComment = {
       id: undefined,
+      client_id: newStepClientId(),
       parent_id: String(issue.id),
       user: { id: session.user_id, name: profile?.user?.name },
       comment: commentText,
@@ -124,6 +169,7 @@ function Content({ issue }) {
 
   const handleReloadComments = useCallback(async () => {
     refreshComments()
+    reloadAttachments()
     dispatch(setNewCommentsFlag(false))
     setTimeout(() => {
       commentsListRef.current?.scrollToIndex({ index: 0, animated: true });
@@ -139,6 +185,22 @@ function Content({ issue }) {
           <Dialog.Content>
             <Paragraph>{selected?.comment}</Paragraph>
             <View>
+              {/* Files of the step */}
+              {filesOfStep(selected ?? {}, issueAttachmentsList).map((file) => (
+                <View key={file.id} style={{ flexDirection: 'row', maxWidth: '100%', justifyContent: 'center' }}>
+                  {isAudioFile(file) ? (
+                    <RecordingCard mode="playback" initialURI={fileUri(file)} onRecordingSaved={() => {}} />
+                  ) : (
+                    <ImagePreviewCard
+                      uri={fileUri(file)}
+                      id={file.id}
+                      onRemove={() => {}}
+                      onRetry={() => {}}
+                      showRemove={false}
+                    />
+                  )}
+                </View>
+              ))}
               {(selected?.attachment || selected?.recording) && (
                 <View style={{ flexDirection: 'row', maxWidth: '100%', justifyContent: 'center' }}>
                   {selected?.attachment && selected?.attachment.local_url && (

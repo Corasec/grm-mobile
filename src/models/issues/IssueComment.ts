@@ -16,6 +16,8 @@ export interface IssueComment {
   created_date: string;
   deleted_date?: string | null;
   updated_date?: string | null;
+  // Identifier of the step, given by the app; the files of the step carry it
+  client_id?: string | null;
 }
 
 export class IssueCommentLocalModel extends Model {
@@ -39,4 +41,6 @@ export class IssueCommentLocalModel extends Model {
   @text('updated_date') updated_date;
   // @ts-ignore
   @field('parent_id') parent_id;
+  // @ts-ignore
+  @text('client_id') client_id;
 }

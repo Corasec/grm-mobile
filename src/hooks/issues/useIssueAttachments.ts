@@ -41,5 +41,12 @@ export function useIssueAttachments(parentId?: string) {
    
   };
 
-  return { issueAttachmentsList, loading, createAttachment, refetchAttachment };
+  // Read the files of the issue again (e.g. after a new step or a sync)
+  const reloadAttachments = async () => {
+    if (!parentId) return;
+    const attachmentList = await IssueAttachmentService.fetchIssueAttachmentList(parentId);
+    setIssueAttachmentsList(attachmentList);
+  };
+
+  return { issueAttachmentsList, loading, createAttachment, refetchAttachment, reloadAttachments };
 }
