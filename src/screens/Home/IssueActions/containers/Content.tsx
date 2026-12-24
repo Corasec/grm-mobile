@@ -29,6 +29,7 @@ import { ConfidentialityChoices } from '../../../../utils/constants';
 import { canProcessIssues } from '../../../../utils/account';
 import { phoneCallLink, whatsAppLink } from '../../../../utils/phone';
 import { actionAttachmentDescription, buildActionAttachments, isAttachmentAction } from '../../../../utils/actionAttachments';
+import { newStepClientId } from '../../../../utils/stepFiles';
 import { useIssueAttachments } from '../../../../hooks/issues/useIssueAttachments';
 import { IssueComment } from '../../../../models/issues/IssueComment';
 import { useIssueComments } from '../../../../hooks/issues/useIssueComments';
@@ -202,12 +203,13 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
     };
   };
 
-  const addActionCommentToHistory = async (text?: string) => {
+  const addActionCommentToHistory = async (text?: string, stepClientId?: string) => {
     if (!text && comment.length < 1) {
       return;
     }
     const newComment: IssueComment = {
       id: undefined,
+      client_id: stepClientId ?? newStepClientId(),
       parent_id: issue.id,
       user: { id: session.user_id, name: profile?.user?.name },
       comment: text ?? comment,
@@ -372,6 +374,9 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
           return;
         }
 
+        // Identifier of the step: its files carry it, so the server links them to the step
+        const stepClientId = newStepClientId();
+
         // Files picked in the action dialog are saved as issue attachments describing the action
         let attachmentCount = 0;
         if (isAttachmentAction(confirmationDialogType)) {
@@ -380,6 +385,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
             recordingURI,
             parentId: issue.id,
             description: actionAttachmentDescription(confirmationDialogType, actionText, (key) => i18n.t(key)),
+            stepClientId,
           });
           try {
             for (const item of items) {
@@ -398,7 +404,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
           const commentText = comment.length > 0 && attachmentCount > 0
             ? `${comment} (${i18n.t('attachments_added')} : ${attachmentCount})`
             : undefined;
-          await addActionCommentToHistory(commentText);
+          await addActionCommentToHistory(commentText, stepClientId);
         } catch (error) {
           alert(error);
         }

@@ -38,5 +38,23 @@ export default schemaMigrations({
         }),
       ],
     },
+    {
+      // Files linked to their step: identifier of each step (given by the app, even offline),
+      // carried by its files; step id sent back by the server. Existing rows stay unlinked.
+      toVersion: 5,
+      steps: [
+        addColumns({
+          table: TABLE_NAMES.issueComment,
+          columns: [{ name: 'client_id', type: 'string', isOptional: true }],
+        }),
+        addColumns({
+          table: TABLE_NAMES.issueAttachment,
+          columns: [
+            { name: 'step_client_id', type: 'string', isOptional: true },
+            { name: 'step_id', type: 'string', isOptional: true },
+          ],
+        }),
+      ],
+    },
   ],
 });

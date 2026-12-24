@@ -37,11 +37,16 @@ export function buildActionAttachments({
   recordingURI,
   parentId,
   description,
+  stepClientId = null,
+  now = Date.now(),
 }: {
   attachment?: { uri?: string } | null;
   recordingURI?: string | null;
   parentId: string | number;
   description: string;
+  // Identifier of the step the files document (see utils/stepFiles)
+  stepClientId?: string | null;
+  now?: number;
 }) {
   const files: { uri: string; isAudio: boolean }[] = [];
   if (attachment?.uri) files.push({ uri: attachment.uri, isAudio: false });
@@ -57,8 +62,9 @@ export function buildActionAttachments({
       local_url: uri,
       url: '',
       parent_id: String(parentId),
-      created_date: '',
+      created_date: now,
       description,
+      step_client_id: stepClientId,
     };
   });
 }

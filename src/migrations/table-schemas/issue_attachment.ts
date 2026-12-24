@@ -14,5 +14,7 @@ export const issueAttachmentTableSchema: TableSchema = tableSchema({
     { name: 'updated_date', type: 'number' },
     { name: 'parent_id', type: 'string', isIndexed: true },
     { name: 'description', type: 'string', isOptional: true },
+    { name: 'step_client_id', type: 'string', isOptional: true },
+    { name: 'step_id', type: 'string', isOptional: true },
   ],
 });

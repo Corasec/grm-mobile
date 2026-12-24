@@ -12,6 +12,9 @@ export interface IssueAttachment extends Base {
   parent_id: string,
   // What the file documents, e.g. "Étape : réunion avec le chef de village"
   description?: string;
+  // Step the file documents: identifier given by the app, step id sent back by the server
+  step_client_id?: string | null;
+  step_id?: string | null;
 }
 
 export class IssueAttachmentLocalModel extends Model {
@@ -38,5 +41,9 @@ export class IssueAttachmentLocalModel extends Model {
 
   // @ts-ignore
   @text('description') description;
+  // @ts-ignore
+  @text('step_client_id') step_client_id;
+  // @ts-ignore
+  @text('step_id') step_id;
 
 }

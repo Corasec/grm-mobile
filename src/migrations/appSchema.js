@@ -13,7 +13,7 @@ import { issueAttachmentTableSchema } from './table-schemas/issue_attachment';
 import { issueCitizenGroupTableSchema } from './table-schemas/issue_citizen_group';
 
 export default appSchema({
-  version: 4,
+  version: 5,
   tables: [
     administrativeRegionTableSchema,
     issueStatusTableSchema,

@@ -1,3 +1,4 @@
+import { toIsoMoment } from '../../../utils/stepFiles';
 import request, { client } from '../../../utils/request';
 import { BaseRemoteRepository } from '../../shared/BaseRemoteRepository';
 import config from '../../../../config';
@@ -23,6 +24,14 @@ class IssueAttachmentRemoteRepository extends BaseRemoteRepository<IssueAttachme
     });
     if (item.description) {
       formData.append('description', item.description);
+    }
+    // Step the file documents, and when it was added
+    if (item.step_client_id) {
+      formData.append('step_client_id', item.step_client_id);
+    }
+    const addedAt = toIsoMoment(item.created_date as any);
+    if (addedAt) {
+      formData.append('created_date', addedAt);
     }
 
     const requestOptions = {

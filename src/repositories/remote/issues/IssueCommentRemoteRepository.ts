@@ -1,3 +1,4 @@
+import { toIsoMoment } from '../../../utils/stepFiles';
 import request from '../../../utils/request';
 import { BaseRemoteRepository } from '../../shared/BaseRemoteRepository';
 import { IssueComment } from '../../../models/issues/IssueComment';
@@ -23,6 +24,7 @@ class IssueCommentRemoteRepository extends BaseRemoteRepository<IssueComment> {
         name: ic.user?.name ?? 'Unknown',
         created_date: ic.created_date,
         updated_date: ic.updated_date,
+        client_id: ic.client_id ?? null,
       };
     }
 
@@ -30,9 +32,13 @@ class IssueCommentRemoteRepository extends BaseRemoteRepository<IssueComment> {
   }
 
   async create(item: IssueComment): Promise<IssueComment> {
-    const body = {
+    const body: Record<string, string> = {
       comment: item.comment,
     };
+    // Step identifier (links its files, makes a retried sync harmless) and when it was entered
+    if (item.client_id) body.client_id = item.client_id;
+    const enteredAt = toIsoMoment(item.created_date);
+    if (enteredAt) body.created_date = enteredAt;
     const url = `${this.baseUrl}/${item.parent_id}/add-comment`;
     const requestOptions = {
       url,

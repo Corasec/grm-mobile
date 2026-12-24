@@ -55,6 +55,22 @@ describe('buildActionAttachments', () => {
     expect(items[1]).toMatchObject({ name: 'audio-1.m4a', is_audio: true, local_url: 'file:///data/audio-1.m4a' });
   });
 
+  it('gives every file the identifier of its step and the moment it was added', () => {
+    const items = buildActionAttachments({
+      attachment: { uri: 'file:///data/photo-1.jpg' },
+      recordingURI: 'file:///data/audio-1.m4a',
+      parentId: 42,
+      description: 'Étape : visite',
+      stepClientId: 'step-1',
+      now: 1000,
+    });
+
+    expect(items.map((i) => [i.step_client_id, i.created_date])).toEqual([
+      ['step-1', 1000],
+      ['step-1', 1000],
+    ]);
+  });
+
   it('creates nothing when no file was picked', () => {
     expect(buildActionAttachments({ attachment: {}, recordingURI: undefined, parentId: 1, description: '' })).toEqual([]);
   });
