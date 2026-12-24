@@ -1,4 +1,3 @@
-import { enablePromise } from 'react-native-sqlite-storage';
 import { hasUnsyncedChanges } from '@nozbe/watermelondb/sync';
 import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite';
 import schema from '../migrations/appSchema';
@@ -22,7 +21,6 @@ import { deleteAsync, documentDirectory } from 'expo-file-system';
 import { INITIAL_DATA_FETCHED_STORAGE_KEY } from './constants';
 
 const DB_NAME = 'grm-db';
-enablePromise(true);
 
 class DatabaseService {
   database: Database | null = null; // 💡 Store the database instance here

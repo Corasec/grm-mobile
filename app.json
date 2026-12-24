@@ -3,13 +3,9 @@
     "name": "MGP-BJ",
     "description": "Mécanisme de Gestion de Plainte",
     "slug": "grm",
-    "version": "2.0.4",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "updates": {
       "fallbackToCacheTimeout": 0
     },
@@ -26,7 +22,7 @@
       "bundleIdentifier": "com.setcobj.grmapp"
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -55,6 +51,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ffffff",
+          "image": "./assets/icon.png",
+          "imageWidth": 120
+        }
+      ],
       "expo-location",
       "expo-image-picker",
       [
@@ -88,6 +92,7 @@
       "eas": {
         "projectId": "504abdaf-f635-4f75-935c-5c96d4a482b8"
       }
-    }
+    },
+    "newArchEnabled": false
   }
 }

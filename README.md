@@ -123,7 +123,8 @@ To facilitate bug reporting and debugging, ensure that each screen displays the 
 
 ## 📦 Building the App
 
-Follow these steps to generate a release APK file for Android.
+Follow these steps to generate a release APK file for Android. Since Expo SDK 54 the project needs
+**Node 20.19 or later** (`.nvmrc`: `nvm use`) and JDK 17.
 
 0.  **Signing key (since 2.0.1).** Release APKs are signed with the eMGP private key
     (`plugins/withReleaseSigning.js`, applied by `expo prebuild`). The keystore and its passwords
@@ -136,10 +137,10 @@ Follow these steps to generate a release APK file for Android.
     release, then publish the APK from the dashboard (*Mobile app* page): phones update themselves.
 
 1.  Ensure the project runs correctly in the development environment (`yarn android`).
-2.  Clean the project's dependencies:
+2.  Install the dependencies and regenerate the native project (never edit `android/` by hand: it is
+    rebuilt from `app.json` and `plugins/`):
     ```bash
-    rm -rf package-lock.json yarn.lock
-    yarn install
+    yarn install --frozen-lockfile
     npx expo prebuild --clean
     ```
 3.  Navigate to the Android directory and clean the Gradle build:
@@ -155,10 +156,12 @@ Follow these steps to generate a release APK file for Android.
 6.  Check the APK before publishing it:
     ```bash
     APK=android/app/build/outputs/apk/release/app-release.apk
-    keytool -printcert -jarfile $APK | grep -E "Owner|SHA256"   # Owner: CN=eMGP, O=COSO, C=BJ
+    ~/Android/Sdk/build-tools/<version>/apksigner verify --print-certs $APK   # DN: CN=eMGP, O=COSO, C=BJ
     unzip -l $APK | grep "lib/" | awk '{split($4,a,"/"); print a[2]}' | sort -u   # arm64-v8a only
     ```
-    Expected certificate SHA-256: `3E:5D:56:C5:5B:B3:93:E2:0A:FD:BB:A9:AF:2A:5F:A9:6F:72:33:D7:A3:F0:BA:22:0C:6B:01:E4:0B:05:82:33`.
+    Expected certificate SHA-256: `3E:5D:56:C5:5B:B3:93:E2:0A:FD:BB:A9:AF:2A:5F:A9:6F:72:33:D7:A3:F0:BA:22:0C:6B:01:E4:0B:05:82:33`
+    (`apksigner` prints it in lower case without colons). Since Expo SDK 54 (minimum Android 7) the APK
+    only carries the v2 signature, which `keytool -printcert -jarfile` does not read.
     A different certificate means the APK cannot update the phones: do not publish it.
 
 **Universal APK (all processors).** If phones other than the Samsung A05 (32-bit ARM, x86) must be

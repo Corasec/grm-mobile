@@ -1,5 +1,14 @@
 import React from 'react';
-import renderer from 'react-test-renderer';
+import renderer, { act } from 'react-test-renderer';
+
+// React 19: the test renderer renders inside act() (otherwise nothing is rendered yet)
+function render(element: React.ReactElement) {
+  let tree: renderer.ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(element);
+  });
+  return tree!;
+}
 import IssueList from './IssuesList';
 
 jest.mock('@react-navigation/native', () => ({
@@ -82,12 +91,12 @@ describe('IssueList', () => {
       loading: false,
     }));
 
-    const tree = renderer.create(<IssueList />).toJSON();
+    const tree = render(<IssueList />).toJSON();
     expect(tree).toMatchSnapshot();
   });
 
   it('renders with empty arrays', () => {
-    const tree = renderer.create(<IssueList assigneeIssueList={[]} reporterIssueList={[]} />).toJSON();
+    const tree = render(<IssueList assigneeIssueList={[]} reporterIssueList={[]} />).toJSON();
     expect(tree).toMatchSnapshot();
   });
 
@@ -96,7 +105,7 @@ describe('IssueList', () => {
       mockIssue({ id: '1', assignee: 'user-1', reporter: { id: 'other' }, status: statusObject }),
     ];
 
-    renderer.create(
+    render(
       <IssueList assigneeIssueList={assigneeIssueList} reporterIssueList={[]} />
     );
 
@@ -108,7 +117,7 @@ describe('IssueList', () => {
       mockIssue({ id: '1', assignee: { id: 'other' }, reporter: 'user-1', status: statusObject }),
     ];
 
-    renderer.create(
+    render(
       <IssueList assigneeIssueList={[]} reporterIssueList={reporterIssueList} />
     );
 
@@ -120,7 +129,7 @@ describe('IssueList', () => {
       mockIssue({ id: '1', assignee: { id: 'other' }, reporter: { id: 'other' }, status: 'status-1' }),
     ];
 
-    renderer.create(
+    render(
       <IssueList assigneeIssueList={assigneeIssueList} reporterIssueList={[]} />
     );
 
@@ -136,7 +145,7 @@ describe('IssueList', () => {
       loading: true,
     }));
 
-    const tree = renderer.create(<IssueList assigneeIssueList={[]} reporterIssueList={[]} />);
+    const tree = render(<IssueList assigneeIssueList={[]} reporterIssueList={[]} />);
     const root = tree.root;
 
     const issueListView = root.findByProps({ issueListLoading: true });
