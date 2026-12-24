@@ -6,6 +6,9 @@ import "./src/translations/i18n";
 import Router from "./src/router";
 import AppUpdatePrompt from "./src/components/AppUpdatePrompt/AppUpdatePrompt";
 import { applyFontScaleLimit } from "./src/utils/fontScale";
+import CrashScreen, { installCrashHandler } from "./src/components/CrashScreen/CrashScreen";
+
+installCrashHandler();
 
 // The phone's font size still applies, up to a limit, so screens keep fitting
 // (field report 2026-12-04: "Next" out of reach with a large font).
@@ -19,6 +22,7 @@ if (__DEV__) {
 const App = () =>
 {
   return (
+    <CrashScreen>
       <ReduxProvider store={store}>
           <PaperProvider>
             <Router />
@@ -26,6 +30,7 @@ const App = () =>
             <AppUpdatePrompt />
           </PaperProvider>
       </ReduxProvider>
+    </CrashScreen>
   );
 };
 

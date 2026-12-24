@@ -22,7 +22,7 @@
       "bundleIdentifier": "com.setcobj.grmapp"
     },
     "android": {
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -72,6 +72,7 @@
       "expo-secure-store",
       "./plugins/withReleaseSigning",
       "./plugins/withNotificationIcon",
+      "./plugins/withLightTheme",
       [
         "expo-build-properties",
         {
@@ -93,6 +94,7 @@
         "projectId": "504abdaf-f635-4f75-935c-5c96d4a482b8"
       }
     },
-    "newArchEnabled": false
+    "newArchEnabled": false,
+    "userInterfaceStyle": "light"
   }
 }
