@@ -326,5 +326,7 @@
     "other": "Vous avez reçu {{count}} relances. Ouvrez l'application pour les lire."
   },
   "notif_unsent_title": "Données non envoyées",
-  "notif_unsent_body": "Des données attendent d'être envoyées depuis 2 jours. Connectez-vous à internet et ouvrez l'application."
+  "notif_unsent_body": "Des données attendent d'être envoyées depuis 2 jours. Connectez-vous à internet et ouvrez l'application.",
+  "training_banner_title": "COMPTE DE FORMATION",
+  "training_banner_text": "Espace d'entraînement : les plaintes restent dans les villages de formation et aucun message n'est envoyé."
 }

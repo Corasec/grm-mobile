@@ -244,5 +244,7 @@
     "other": "You received {{count}} reminders. Open the app to read them."
   },
   "notif_unsent_title": "Data not sent",
-  "notif_unsent_body": "Data has been waiting to be sent for 2 days. Connect to the internet and open the app."
+  "notif_unsent_body": "Data has been waiting to be sent for 2 days. Connect to the internet and open the app.",
+  "training_banner_title": "KONTI Y'AMAHUGURWA",
+  "training_banner_text": "Ahantu ho kwitoza: ibibazo biguma mu midugudu y'amahugurwa kandi nta butumwa bwoherezwa."
 }

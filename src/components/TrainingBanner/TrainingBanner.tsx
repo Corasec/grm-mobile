@@ -1,0 +1,37 @@
+/**
+ * "Training account" banner: shown on every screen of a training account (profile.training, see the
+ * server's issues/training.py). Its issues stay in the training area, never reach a real committee,
+ * and no SMS or e-mail is sent for them.
+ *
+ * The banner takes the top safe-area inset (status bar) itself, so the screens below it are told
+ * there is no top inset left: their headers do not add a second status bar space.
+ */
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { i18n } from '../../translations/i18n';
+
+export function isTrainingProfile(profile: any): boolean {
+  return profile?.training === true;
+}
+
+export default function TrainingBanner({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  if (!active) return <>{children}</>;
+  return (
+    <View style={styles.container}>
+      <View style={[styles.banner, { paddingTop: insets.top + 4 }]} testID="training-banner">
+        <Text style={styles.title}>{i18n.t('training_banner_title')}</Text>
+        <Text style={styles.text}>{i18n.t('training_banner_text')}</Text>
+      </View>
+      <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>{children}</SafeAreaInsetsContext.Provider>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  banner: { backgroundColor: '#f0ad00', paddingBottom: 4, paddingHorizontal: 12, alignItems: 'center' },
+  title: { color: '#1f1f1f', fontWeight: '700', fontSize: 13 },
+  text: { color: '#1f1f1f', fontSize: 11, textAlign: 'center' },
+});

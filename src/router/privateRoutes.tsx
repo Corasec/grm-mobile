@@ -5,6 +5,7 @@ import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomLoadingSpinner from '../components/CustomLoadingSpinner/CustomLoadingSpinner';
+import TrainingBanner, { isTrainingProfile } from '../components/TrainingBanner/TrainingBanner';
 import HomeRouter from '../screens/Home';
 import { fetchMobileProfile } from '../services/authService';
 import { fetchAdministrativeRegions } from '../services/issues/AdministrativeRegionService';
@@ -299,6 +300,7 @@ const PrivateRoutes = () => {
 
   return (
     <DatabaseProvider database={databaseServiceInstance.database}>
+      <TrainingBanner active={isTrainingProfile(profile)}>
       <Stack.Navigator>
         {/* //* Home */}
         <Stack.Screen
@@ -312,6 +314,7 @@ const PrivateRoutes = () => {
       the bottom tab navigator, meaning any view which doesn't display the tabs
       at the bottom of the screen. */}
       </Stack.Navigator>
+      </TrainingBanner>
     </DatabaseProvider>
   );
 };
