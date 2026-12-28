@@ -8,7 +8,7 @@ import { Syncable } from '../shared/types';
 const localRepository = new IssueCategoryLocalRepository();
 const remoteRepository = new IssueCategoryRemoteRepository();
 
-const issueCategoryService = new BaseService<IssueCategory>(localRepository, remoteRepository);
+const issueCategoryService = new BaseService<IssueCategory>(localRepository, remoteRepository, { reference: true });
 
 export async function fetchIssueCategoriesList(): Promise<IssueCategory[] | null> {
     try {

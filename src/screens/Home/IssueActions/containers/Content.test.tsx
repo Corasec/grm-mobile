@@ -72,9 +72,10 @@ describe('IssueActions: one confirmation, one saving', () => {
     expect(mockCreateIssueComment).toHaveBeenCalledTimes(1);
   });
 
-  it('a tap while the previous action is still being saved is ignored', async () => {
+  it('a step: only the step is saved (not the issue), a tap while it is being saved is ignored', async () => {
     let release: () => void = () => undefined;
-    const updateIssue = jest.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    mockCreateIssueComment.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+    const updateIssue = jest.fn(async () => undefined);
     render(updateIssue, { ...base, status: statuses[1] });
     act(() => mockCaptured['button:record_steps_taken'].onShowDialog());
     act(() => mockCaptured.steps.onChangeComment('Visite'));
@@ -84,14 +85,12 @@ describe('IssueActions: one confirmation, one saving', () => {
     await flush();
     release();
     await flush();
-    expect(updateIssue).toHaveBeenCalledTimes(1);
+    expect(updateIssue).not.toHaveBeenCalled();
     expect(mockCreateIssueComment).toHaveBeenCalledTimes(1);
 
     // Once saved, a new step can be recorded
     act(() => mockCaptured.steps.onChangeComment('Deuxième visite'));
     await act(async () => { mockCaptured.steps.onSubmit(); });
-    await flush();
-    release();
     await flush();
     expect(mockCreateIssueComment).toHaveBeenCalledTimes(2);
   });

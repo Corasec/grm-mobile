@@ -10,25 +10,21 @@ import { SyncService } from './SyncService';
 describe('SyncService', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('runs one synchronisation at a time and tells the screens after each', async () => {
-    const finishers: Array<() => void> = [];
-    (synchronize as jest.Mock).mockImplementation(() => new Promise<void>((resolve) => finishers.push(resolve)));
+  it('runs one synchronisation at a time and tells the screens once', async () => {
+    let finish: () => void = () => undefined;
+    (synchronize as jest.Mock).mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
     const service = new SyncService();
     const listener = jest.fn();
     service.onSyncFinished(listener);
 
     const first = service.syncAll();
-    const second = service.syncAll(); // asked meanwhile: one more after the first
-    expect(second).not.toBe(first);
+    const second = service.syncAll(); // waits for the first: never two in a row for nothing
+    expect(second).toBe(first);
     await new Promise((r) => setTimeout(r, 0));
-    expect(finishers).toHaveLength(1); // never two at the same time
-    finishers[0]();
+    finish();
     await first;
     expect(listener).toHaveBeenCalledTimes(1);
-    await new Promise((r) => setTimeout(r, 0));
-    finishers[1]();
-    await second;
-    expect(listener).toHaveBeenCalledTimes(2);
+    expect(synchronize).toHaveBeenCalledTimes(1);
   });
 
   it('does not tell the screens when the synchronisation was skipped', async () => {

@@ -20,6 +20,15 @@ export const DB_VERSION = schema.version;
 /** Date of last reception kept when the first one was not complete: everything is asked again. */
 export const FIRST_RECEPTION_INCOMPLETE = 1;
 
+type SyncMode = 'full' | 'send';
+/** Saves made within this time are sent together. */
+export const SEND_GROUP_MS = 1000;
+export const SEND_RETRY_DELAYS_MS = [5 * 1000, 30 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
+
+/** Configuration lists asked again at most once an hour. */
+export const REFERENCE_REFRESH_MS = 60 * 60 * 1000;
+const ISSUE_LIST_TABLES: string[] = [TABLE_NAMES.issue];
+
 export const PULL_MARGIN_MS = 10 * 60 * 1000;
 
 /** Why the server did not take something from this phone (shown to the person). */
@@ -78,35 +87,52 @@ export class SyncService {
     return () => this.syncListeners.delete(listener);
   }
 
-  /** Asked while one was running: what was saved meanwhile is sent by one more, right after. */
-  private again: Promise<void> | null = null;
+  /** A sending was asked while a synchronisation ran: done right after it. */
+  private sendRequested = false;
+  private sendTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryIndex = 0;
+  /** Last complete reception of the configuration lists. */
+  private referencesAt = 0;
+  /** Something could not be sent for lack of an answer (network, server down): retried later. */
+  private sendFailed = false;
 
   /**
-   * One synchronisation at a time. A call made while one runs gets one more synchronisation right
-   * after it (one only, whatever the number of calls): a change saved during a synchronisation
-   * is not sent by it and would otherwise wait for the next round.
+   * Full synchronisation (reception then sending). One at a time: a call made while one runs
+   * waits for that one (never two in a row for nothing); what is saved meanwhile is sent by
+   * requestSend().
    */
   syncAll(): Promise<void> {
-    if (this.running) {
-      if (!this.again) {
-        const current = this.running;
-        this.again = current
-          .catch(() => undefined)
-          .then(() => {
-            this.again = null;
-            return this.syncAll();
-          });
+    if (this.running) return this.running;
+    return this.start('full');
+  }
+
+  /**
+   * What was just saved on the phone is sent in the background, without reception (a few
+   * requests only). Grouped: the saves made within a second (status, step, files) go together.
+   * Asked during a synchronisation: done right after it.
+   */
+  requestSend(delayMs = SEND_GROUP_MS): void {
+    if (this.sendTimer) clearTimeout(this.sendTimer);
+    this.sendTimer = setTimeout(() => {
+      this.sendTimer = null;
+      if (this.running) {
+        this.sendRequested = true;
+        return;
       }
-      return this.again;
-    }
+      this.start('send').catch(() => undefined);
+    }, delayMs);
+  }
+
+  private start(mode: SyncMode): Promise<void> {
     this.running = (async () => {
       let ran = false;
       try {
-        ran = await this.runSync();
+        ran = await this.runSync(mode);
       } finally {
         this.running = null;
         if (ran) {
-          this.lastSyncAt = Date.now();
+          if (mode === 'full') this.lastSyncAt = Date.now();
           this.syncListeners.forEach((listener) => {
             try {
               listener();
@@ -114,10 +140,37 @@ export class SyncService {
               console.log('Sync listener error', error);
             }
           });
+          this.planRetry();
+        } else if (mode === 'send') {
+          // Skipped (a save was in progress): tried again in a moment
+          this.sendRequested = true;
+        }
+        if (this.sendRequested) {
+          this.sendRequested = false;
+          this.requestSend(0);
         }
       }
     })();
     return this.running;
+  }
+
+  /** Not sent for lack of an answer: tried again after 5 s, 30 s, 2 min, then every 5 min. */
+  private planRetry() {
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    if (!this.sendFailed) {
+      this.retryIndex = 0;
+      return;
+    }
+    const delay = SEND_RETRY_DELAYS_MS[Math.min(this.retryIndex, SEND_RETRY_DELAYS_MS.length - 1)];
+    this.retryIndex += 1;
+    logActivity('sync', 'sending retried later', { in_s: Math.round(delay / 1000) });
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.requestSend(0);
+    }, delay);
   }
 
   /** Automatic triggers (back to the app): nothing when a synchronisation ran less than minAgeMs ago. */
@@ -127,7 +180,7 @@ export class SyncService {
   }
 
   /** Returns whether a synchronisation ran. */
-  private async runSync(): Promise<boolean> {
+  private async runSync(mode: SyncMode = 'full'): Promise<boolean> {
     console.log('SYNCING ALL');
     if (!databaseServiceInstance.database) {
       throw new Error('Database not initialized. Call initDB() first.');
@@ -145,9 +198,9 @@ export class SyncService {
 
     this.isSyncFinished = false;
     const startedAt = Date.now();
-    logActivity('sync', 'start');
+    logActivity('sync', mode === 'full' ? 'start' : 'start (sending only)');
     try {
-      await this.runSyncSteps();
+      await this.runSyncSteps(mode);
     } finally {
       // Whatever happened, the next synchronisation can run
       this.isSyncFinished = true;
@@ -185,20 +238,26 @@ export class SyncService {
    *    without holding back the rest;
    * 3. records created on the server take the server id on the phone, with their steps and files.
    */
-  private async runSyncSteps(): Promise<void> {
+  private async runSyncSteps(mode: SyncMode = 'full'): Promise<void> {
     const database = databaseServiceInstance.database;
     const serverIds: ServerId[] = [];
     const toRestore: string[] = [];
     const refusals: SyncRefusal[] = [];
+    this.sendFailed = false;
 
     try {
       await synchronize({
         database,
-        pullChanges: ({ lastPulledAt }) => this.pull(database, lastPulledAt ?? null),
+        // Sending only: nothing asked to the server, the date of the last reception does not move
+        pullChanges: ({ lastPulledAt }) =>
+          mode === 'send'
+            ? Promise.resolve({ changes: {} as SyncDatabaseChangeSet, timestamp: lastPulledAt ?? FIRST_RECEPTION_INCOMPLETE })
+            : this.pull(database, lastPulledAt ?? null),
         pushChanges: ({ changes }) => this.push(changes as any, serverIds, toRestore, refusals),
         sendCreatedAsUpdated: true,
       });
     } catch (error) {
+      this.sendFailed = true;
       console.log('Synchronisation not completed', error?.message ?? error);
       logActivity('error', 'synchronisation not completed', { error: error?.message ?? String(error) });
     }
@@ -228,18 +287,29 @@ export class SyncService {
 
     // Lists (an issue can come from both the reporter and the assignee lists)
     const received = new Map<string, Map<string, any>>();
+    // Configuration lists (statuses, categories, types...) change rarely and come whole: asked
+    // when the app starts, after a login, then at most once an hour
+    const askReferences = nothingYet || Date.now() - this.referencesAt >= REFERENCE_REFRESH_MS;
+    let referencesFailed = false;
     for (const syncable of this.syncables) {
       if (!syncable.pullChanges) continue;
+      const isReference = !ISSUE_LIST_TABLES.includes(syncable.tableName);
+      if (isReference && !askReferences) continue;
       try {
         const result = await syncable.pullChanges({ tableName: syncable.tableName, lastPulledAt: since });
-        if (result.failed) failed = true;
+        if (result.failed) {
+          failed = true;
+          if (isReference) referencesFailed = true;
+        }
         const records = received.get(syncable.tableName) ?? new Map<string, any>();
         result.records.forEach((record) => records.set(String(record.id), record));
         received.set(syncable.tableName, records);
       } catch (error) {
         failed = true;
+        if (isReference) referencesFailed = true;
       }
     }
+    if (askReferences && !referencesFailed) this.referencesAt = Date.now();
     received.forEach((records, name) => {
       tableOf(name).updated = Array.from(records.values());
     });
@@ -331,9 +401,11 @@ export class SyncService {
     refusals: SyncRefusal[]
   ) {
     const rejectedIds: Record<string, string[]> = {};
-    const keep = (table: string, id: string) => {
+    const keep = (table: string, id: string, error?: any) => {
       if (!rejectedIds[table]) rejectedIds[table] = [];
       rejectedIds[table].push(id);
+      // No answer (network, server down): tried again later; a refusal is not retried this way
+      if (error !== undefined && !isRefusedByServer(error)) this.sendFailed = true;
     };
     const issueServerIds = new Map<string, string>();
 
@@ -346,7 +418,7 @@ export class SyncService {
           issueServerIds.set(raw.id, serverId);
           serverIds.push({ table: TABLE_NAMES.issue, localId: raw.id, serverId });
         } catch (error) {
-          keep(TABLE_NAMES.issue, raw.id);
+          keep(TABLE_NAMES.issue, raw.id, error);
           if (isRefusedByServer(error)) {
             refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'created', message: refusalMessage(error), field: refusedField(error), trackingCode: raw.tracking_code });
           }
@@ -365,7 +437,7 @@ export class SyncService {
             toRestore.push(raw.id);
             refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'update', message: refusalMessage(error), field: refusedField(error), trackingCode: raw.tracking_code });
           } else {
-            keep(TABLE_NAMES.issue, raw.id);
+            keep(TABLE_NAMES.issue, raw.id, error);
           }
         }
       }
@@ -386,7 +458,7 @@ export class SyncService {
           const serverId = await syncable.pushCreate(raw, { parent_id: parentId });
           serverIds.push({ table: syncable.tableName, localId: raw.id, serverId, parentId });
         } catch (error) {
-          keep(syncable.tableName, raw.id);
+          keep(syncable.tableName, raw.id, error);
           if (isRefusedByServer(error)) {
             refusals.push({ table: syncable.tableName, id: raw.id, kind: 'created', message: refusalMessage(error), field: refusedField(error) });
           }

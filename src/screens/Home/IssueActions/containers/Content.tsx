@@ -479,7 +479,9 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
     dialogConfirmationType?: ConfirmationDialogType
   ) => {
     try {
-      await updateIssue(issue);
+      // A step alone does not change the issue: only the step is sent (the server marks the
+      // issue as changed when it receives it)
+      if (dialogConfirmationType !== 'record_steps') await updateIssue(issue);
       updateActionButtons();
       handleConfirmationDialogs(dialogConfirmationType);
     } catch (error) {

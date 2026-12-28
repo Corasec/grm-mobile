@@ -29,3 +29,10 @@ export function pendingUploadText(issue: { tracking_code?: string | null }): str
     ? i18n.t('issue_refused_by_server', { message: explanation(refusal) })
     : i18n.t('issue_pending_upload');
 }
+
+/** Refusal of a step not sent (null when it is only waiting to be sent). */
+export function stepRefusalText(step: { id?: string | null; pending_upload?: boolean }): string | null {
+  if (!step?.pending_upload || !step.id) return null;
+  const refusal = syncServiceInstance.getRefusal(TABLE_NAMES.issueComment, String(step.id));
+  return refusal ? i18n.t('sync_refused_step', { message: explanation(refusal) }) : null;
+}
