@@ -1,5 +1,5 @@
 import { StyleSheet, Platform, Dimensions } from "react-native";
-import { getStatusBarHeight } from "react-native-iphone-x-helper";
+import Constants from "expo-constants";
 
 export const screenHeight = Dimensions.get("window").height;
 export const shadow = {
@@ -48,7 +48,7 @@ export default StyleSheet.create({
     backgroundColor: "#36429f",
     borderBottomColor: "rgba(255,255,255,.1)",
     borderBottomWidth: 1,
-    height: 60 + getStatusBarHeight(true),
+    height: 60 + (Constants.statusBarHeight ?? 0),
   },
   menuSectionHeaderStyle: {
     backgroundColor: "#142695",

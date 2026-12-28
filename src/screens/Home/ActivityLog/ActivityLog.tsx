@@ -76,13 +76,13 @@ function ActivityLog() {
           {i18n.t('activity_log_help', { count: entries.length })}
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          <Button testID="share-txt" mode="contained" color={colors.primary} disabled={busy} onPress={() => share('txt')} style={{ marginRight: 8, marginBottom: 8 }}>
+          <Button testID="share-txt" mode="contained" buttonColor={colors.primary} disabled={busy} onPress={() => share('txt')} style={{ marginRight: 8, marginBottom: 8 }}>
             {i18n.t('activity_log_export_txt')}
           </Button>
-          <Button testID="share-json" mode="outlined" color={colors.primary} disabled={busy} onPress={() => share('json')} style={{ marginRight: 8, marginBottom: 8 }}>
+          <Button testID="share-json" mode="outlined" textColor={colors.primary} disabled={busy} onPress={() => share('json')} style={{ marginRight: 8, marginBottom: 8 }}>
             JSON
           </Button>
-          <Button testID="clear-log" mode="text" color={colors.primary} disabled={busy} onPress={() => clearActivityLog()}>
+          <Button testID="clear-log" mode="text" textColor={colors.primary} disabled={busy} onPress={() => clearActivityLog()}>
             {i18n.t('activity_log_clear')}
           </Button>
         </View>

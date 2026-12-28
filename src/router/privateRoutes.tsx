@@ -239,7 +239,7 @@ const PrivateRoutes = () => {
         <Button
           theme={theme}
           style={[styles.reloadButton, { backgroundColor: '#24c38b' }]}
-          color="white"
+          textColor="white"
           loading={retrying}
           disabled={retrying}
           onPress={retrySession}
@@ -250,7 +250,7 @@ const PrivateRoutes = () => {
         <Button
           theme={theme}
           style={[styles.reloadButton, { backgroundColor: colors.lightgray }]}
-          color="white"
+          textColor="white"
           onPress={() => {
             setSessionRejected(false);
             dispatch(logout());
@@ -286,7 +286,7 @@ const PrivateRoutes = () => {
                   backgroundColor: '#24c38b',
                 },
               ]}
-              color="white"
+              textColor="white"
               onPress={() => {
                 setProfileError(null);
                 setProfileLoaded(false);
@@ -304,7 +304,7 @@ const PrivateRoutes = () => {
                   backgroundColor: colors.lightgray,
                 },
               ]}
-              color="white"
+              textColor="white"
               onPress={() => dispatch(logout())}
             >
               {i18n.t('logout')}

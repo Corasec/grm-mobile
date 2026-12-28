@@ -60,7 +60,7 @@ function ChangePassword() {
       autoCapitalize="none"
       autoCorrect={false}
       style={styles.input}
-      right={<TextInput.Icon name={hidden ? 'eye-off-outline' : 'eye-outline'} onPress={() => setHidden(!hidden)} />}
+      right={<TextInput.Icon icon={hidden ? 'eye-off-outline' : 'eye-outline'} onPress={() => setHidden(!hidden)} />}
       />
     </>
   );
@@ -69,7 +69,7 @@ function ChangePassword() {
     return (
       <View style={styles.container}>
         <Text style={styles.success}>{i18n.t('password_change_done')}</Text>
-        <Button mode="contained" color={colors.primary} onPress={() => navigation.goBack()}>
+        <Button mode="contained" buttonColor={colors.primary} onPress={() => navigation.goBack()}>
           {i18n.t('back')}
         </Button>
       </View>
@@ -86,7 +86,7 @@ function ChangePassword() {
         {error && <Text style={styles.error}>{error}</Text>}
         <Button
           mode="contained"
-          color={colors.primary}
+          buttonColor={colors.primary}
           onPress={submit}
           loading={loading}
           disabled={loading}

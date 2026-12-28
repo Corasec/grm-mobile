@@ -5,6 +5,7 @@ import { Provider as ReduxProvider } from "react-redux";
 import store from "./src/store";
 import "./src/translations/i18n";
 import Router from "./src/router";
+import { paperTheme } from "./src/utils/paperTheme";
 import AppUpdatePrompt from "./src/components/AppUpdatePrompt/AppUpdatePrompt";
 import { applyFontScaleLimit } from "./src/utils/fontScale";
 import CrashScreen, { installCrashHandler } from "./src/components/CrashScreen/CrashScreen";
@@ -31,7 +32,7 @@ const App = () =>
           read the status bar height from it too. */}
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <ReduxProvider store={store}>
-            <PaperProvider>
+            <PaperProvider theme={paperTheme}>
               <Router />
               {/* Offers newer APKs published on the server (self-update) */}
               <AppUpdatePrompt />

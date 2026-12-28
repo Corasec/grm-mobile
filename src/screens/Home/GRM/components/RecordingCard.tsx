@@ -117,19 +117,19 @@ const RecordingCard = ({ onRecordingSaved, mode = 'full', initialURI }) => {
         {mode === 'full' && isRecording && (
           <IconButton
             size={35}
-            color="#f80102"
+            iconColor="#f80102"
             onPress={stopRecording}
             icon="record-circle-outline"
           />
         )}
         {mode === 'full' && !isRecording && !recordingURI && (
-          <IconButton size={35} color={colors.primary} icon="microphone" onPress={startRecording} />
+          <IconButton size={35} iconColor={colors.primary} icon="microphone" onPress={startRecording} />
         )}
         {recordingURI && !playing && (
-          <IconButton size={35} color={colors.primary} icon="play" onPress={playRecording} />
+          <IconButton size={35} iconColor={colors.primary} icon="play" onPress={playRecording} />
         )}
         {recordingURI && playing && (
-          <IconButton size={35} color={colors.primary} icon="pause" onPress={pausePlayback} />
+          <IconButton size={35} iconColor={colors.primary} icon="pause" onPress={pausePlayback} />
         )}
       </View>
       <View style={[styles.alignCenter, { flexDirection: 'column', width: '70%' }]}>
@@ -141,7 +141,7 @@ const RecordingCard = ({ onRecordingSaved, mode = 'full', initialURI }) => {
       </View>
       {mode === 'full' && !isRecording && recordingURI && (
         <View style={[styles.remove, styles.alignCenter, { flexDirection: 'column' }]}>
-          <IconButton size={30} color="#f80102" onPress={deleteRecording} icon="close" />
+          <IconButton size={30} iconColor="#f80102" onPress={deleteRecording} icon="close" />
         </View>
       )}
       <View />

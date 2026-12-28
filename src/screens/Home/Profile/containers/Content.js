@@ -120,15 +120,15 @@ function Content({ issues, session, profile, department, statuses }) {
         </TouchableOpacity>
       )}
       <View style={styles.containerA}>
-        <Button color={colors.primary} icon="key-outline" onPress={() => navigation.navigate('ChangePassword')}>
+        <Button textColor={colors.primary} icon="key-outline" onPress={() => navigation.navigate('ChangePassword')}>
           {i18n.t('change_password')}
         </Button>
         {isActivityLogEnabled() ? (
-          <Button testID="open-activity-log" color={colors.primary} icon="text-box-search-outline" onPress={() => navigation.navigate('ActivityLog')}>
+          <Button testID="open-activity-log" textColor={colors.primary} icon="text-box-search-outline" onPress={() => navigation.navigate('ActivityLog')}>
             {i18n.t('activity_log')}
           </Button>
         ) : null}
-        <Button color={colors.primary} onPress={() => dispatch(logout())}>
+        <Button textColor={colors.primary} onPress={() => dispatch(logout())}>
           {i18n.t('logout')}
         </Button>
       </View>

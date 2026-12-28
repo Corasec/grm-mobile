@@ -154,7 +154,7 @@ function Login()
                         accessibilityLabel={i18n.t('email')}
                         mode="outlined"
                         style={styles.loginFormTextInput}
-                        left={<TextInput.Icon name="account" color="#24c38b" />}
+                        left={<TextInput.Icon icon="account" color="#24c38b" />}
                         onBlur={onBlur}
                         onChangeText={(value) => onChange(value)}
                         value={value}
@@ -186,7 +186,7 @@ function Login()
                         left={
                           <TextInput.Icon
                             onPress={() => setIsPasswordSecure(!isPasswordSecure)}
-                            name={isPasswordSecure ? 'eye-off-outline' : 'eye-outline'}
+                            icon={isPasswordSecure ? 'eye-off-outline' : 'eye-outline'}
                             color="#24c38b"
                           />
                         }
@@ -230,7 +230,7 @@ function Login()
                   },
                 ]}
                 onPress={handleSubmit(onLoginPress)}
-                color="white"
+                textColor="white"
               >
                 {i18n.t('connect')}
               </Button>

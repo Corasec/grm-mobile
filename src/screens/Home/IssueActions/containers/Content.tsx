@@ -703,14 +703,14 @@ function renderHeaderAndActions(
             {issue.contact_method === ContactMethod.PHONE_NUMBER ? (
               <IconButton
                 icon="phone"
-                color={colors.primary}
+                iconColor={colors.primary}
                 size={35}
                 onPress={() => phoneCall()}
               />
             ) : issue.contact_method === ContactMethod.WHATSAPP ? (
               <IconButton
                 icon="whatsapp"
-                color={colors.primary}
+                iconColor={colors.primary}
                 size={35}
                 onPress={() => whatsApp()}
               />

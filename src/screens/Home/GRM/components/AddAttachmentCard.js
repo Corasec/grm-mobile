@@ -90,13 +90,13 @@ const AddAttachmentCard = ({ theme, onAttachmentChange }) => {
           {i18n.t('step_2_upload_attachment')}
         </Button>
         <View style={styles.iconButtonStyle}>
-          <IconButton icon="camera" color={colors.primary} size={24} onPress={openCamera} />
+          <IconButton icon="camera" iconColor={colors.primary} size={24} onPress={openCamera} />
         </View>
         {!showRecordingCard && (
           <View style={styles.iconButtonStyle}>
             <IconButton
               icon="microphone"
-              color={colors.primary}
+              iconColor={colors.primary}
               size={24}
               onPress={() => setShowRecordingCard(!showRecordingCard)}
             />

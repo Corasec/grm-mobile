@@ -116,22 +116,22 @@ export default function AppUpdatePrompt() {
         </Dialog.Content>
         <Dialog.Actions>
           {!mandatory && step !== 'downloading' && (
-            <Button color={colors.secondary} onPress={later}>
+            <Button textColor={colors.secondary} onPress={later}>
               {i18n.t('app_update_later')}
             </Button>
           )}
           {step === 'offer' && (
-            <Button color={colors.primary} onPress={update}>
+            <Button textColor={colors.primary} onPress={update}>
               {i18n.t('app_update_now')}
             </Button>
           )}
           {step === 'failed' && (
-            <Button color={colors.primary} onPress={update}>
+            <Button textColor={colors.primary} onPress={update}>
               {i18n.t('retry')}
             </Button>
           )}
           {step === 'ready' && fileUri && (
-            <Button color={colors.primary} onPress={() => install(fileUri)}>
+            <Button textColor={colors.primary} onPress={() => install(fileUri)}>
               {i18n.t('app_update_install')}
             </Button>
           )}
