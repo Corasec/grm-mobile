@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
+import FieldLabel from '../../../components/FieldLabel/FieldLabel';
 import { useDispatch } from 'react-redux';
 import { Controller, useForm } from 'react-hook-form';
 import { login } from '../../../store/ducks/authentication.duck';
@@ -142,16 +143,16 @@ function Login()
           <View style={styles.loginScreenContainer}>
             <KeyboardAvoidingView style={styles.containerView} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
               <View style={styles.formContainer}>
-                <View style={{ borderRadius: 10, marginBottom: 16 }}>
+                <View style={{ marginBottom: 16 }}>
+                  <FieldLabel>{i18n.t('email')}</FieldLabel>
                   <Controller
                     control={control}
                     render={({ onChange, onBlur, value }) => (
                       <TextInput
                         theme={theme}
                         autoCapitalize="none"
-                        label={i18n.t('email')}
+                        accessibilityLabel={i18n.t('email')}
                         mode="outlined"
-                        labelColor="#dedede"
                         style={styles.loginFormTextInput}
                         left={<TextInput.Icon name="account" color="#24c38b" />}
                         onBlur={onBlur}
@@ -173,14 +174,14 @@ function Login()
                     defaultValue=""
                   />
                   {errors.email && <Text style={styles.errorText}>{errors.email.message}</Text>}
+                  <FieldLabel>{i18n.t('password')}</FieldLabel>
                   <Controller
                     control={control}
                     render={({ onChange, onBlur, value }) => (
                       <TextInput
                         theme={theme}
                         mode="outlined"
-                        placeholderColor="#dedede"
-                        label={i18n.t('password')}
+                        accessibilityLabel={i18n.t('password')}
                         style={styles.loginFormTextInput}
                         left={
                           <TextInput.Icon
