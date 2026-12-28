@@ -5,18 +5,23 @@
  *
  * The banner takes the top safe-area inset (status bar) itself, so the screens below it are told
  * there is no top inset left: their headers do not add a second status bar space.
+ *
+ * The insets are read from the context, not with useSafeAreaInsets(), which throws when no
+ * SafeAreaProvider is above: the banner must never take the app down for a real account.
  */
-import React from 'react';
+import React, { useContext } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { i18n } from '../../translations/i18n';
+
+const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
 
 export function isTrainingProfile(profile: any): boolean {
   return profile?.training === true;
 }
 
 export default function TrainingBanner({ active, children }: { active: boolean; children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
+  const insets = useContext(SafeAreaInsetsContext) ?? NO_INSETS;
   if (!active) return <>{children}</>;
   return (
     <View style={styles.container}>

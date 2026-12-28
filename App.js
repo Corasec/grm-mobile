@@ -1,5 +1,6 @@
 import React from "react";
 import { Provider as PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-context";
 import { Provider as ReduxProvider } from "react-redux";
 import store from "./src/store";
 import "./src/translations/i18n";
@@ -23,13 +24,17 @@ const App = () =>
 {
   return (
     <CrashScreen>
-      <ReduxProvider store={store}>
-          <PaperProvider>
-            <Router />
-            {/* Offers newer APKs published on the server (self-update) */}
-            <AppUpdatePrompt />
-          </PaperProvider>
-      </ReduxProvider>
+      {/* One safe-area provider for the whole app: components above the navigator (training banner)
+          read the status bar height from it too. */}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <ReduxProvider store={store}>
+            <PaperProvider>
+              <Router />
+              {/* Offers newer APKs published on the server (self-update) */}
+              <AppUpdatePrompt />
+            </PaperProvider>
+        </ReduxProvider>
+      </SafeAreaProvider>
     </CrashScreen>
   );
 };
