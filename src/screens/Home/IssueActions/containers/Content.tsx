@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { showToast } from '../../../../utils/utils';
 
 import moment from 'moment';
@@ -71,6 +71,17 @@ type Props = {
 
 function Content({ session, profile, currentIssue, navigation, loading, statuses = [], updateIssue, getStatus }: Props) {
   const [issue, setIssue] = useState(currentIssue);
+  // An action confirmed by the user, to save once. The issue also changes on its own (its saving,
+  // the synchronisation): that must never save the action again (it duplicated steps and status).
+  const pendingActionRef = useRef(false);
+  // Saving in progress: a new tap is ignored (on a slow network each tap made one more step)
+  const savingRef = useRef(false);
+  /** Taken when an action is confirmed; false while the previous one is still being saved. */
+  const startAction = () => {
+    if (savingRef.current || pendingActionRef.current) return false;
+    pendingActionRef.current = true;
+    return true;
+  };
   // Saved on the phone or received by a synchronisation: the screen follows the stored issue
   useEffect(() => {
     if (currentIssue) setIssue((prev) => ({ ...prev, ...currentIssue }));
@@ -227,6 +238,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
   };
 
   const acceptIssue = async () => {
+    if (!startAction()) return;
     try {
       setComment(i18n.t('issue_was_accepted'));
       const newStatus = getStatus('open_status');
@@ -239,17 +251,20 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
         return updatedIssue;
       });
     } catch (error) {
+      pendingActionRef.current = false;
       alert(error);
     }
   };
 
   const rejectIssue = () => {
+    if (!startAction()) return;
     try {
       setComment(`${i18n.t('issue_was_rejected')}: ${rejectReason}`);
       const newStatus = getStatus('rejected_status');
       if (!newStatus) {
         console.error('No rejected status found');
         showToast(i18n.t('error_rejecting_issue'));
+        pendingActionRef.current = false;
         return;
       }
       setIssue((prevIssue) => {
@@ -263,12 +278,14 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
         return updatedIssue;
       });
     } catch (error) {
+      pendingActionRef.current = false;
       alert(error);
     }
   };
 
   const rateIssue = () => {
     if (rating > 0) {
+      if (!startAction()) return;
       setIssue((prevIssue) => {
         const updatedIssue = updateIssueWithComments(prevIssue, prevIssue.status, {
           name: prevIssue.reporter.name,
@@ -286,6 +303,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
   };
 
   const appealIssue = () => {
+    if (!startAction()) return;
     const newStatus = getStatus('open_status');
     setIssue((prevIssue) => {
       const updatedIssue = updateIssueWithComments(prevIssue, newStatus, {
@@ -302,6 +320,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
   };
 
   const escalateIssue = () => {
+    if (!startAction()) return;
     try {
       // The server records the escalation in the history (target committee + reason):
       // no local comment, to avoid a duplicate entry.
@@ -315,11 +334,13 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
         return updatedIssue;
       });
     } catch (error) {
+      pendingActionRef.current = false;
       alert(error);
     }
   };
 
   const recordStep = async () => {
+    if (!startAction()) return;
     try {
       setIssue((prevIssue) => {
         const updatedIssue = {
@@ -329,6 +350,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
         return updatedIssue;
       });
     } catch (error) {
+      pendingActionRef.current = false;
       alert(error);
     }
   };
@@ -336,6 +358,17 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
   useEffect(() => {
     // Determine which dialog confirmation type is active
     const onSaveIssueStatusAndComment = async () => {
+      // Only an action the user just confirmed, once
+      if (!pendingActionRef.current || savingRef.current) return;
+      pendingActionRef.current = false;
+      savingRef.current = true;
+      try {
+        await saveConfirmedAction();
+      } finally {
+        savingRef.current = false;
+      }
+    };
+    const saveConfirmedAction = async () => {
       let confirmationDialogType: ConfirmationDialogType = null;
 
       if (recordResolutionDialog) {
@@ -424,6 +457,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
   };
 
   const recordResolutionConfirmation = () => {
+    if (!startAction()) return;
     const newStatus = getStatus('final_status');
     try {
       setComment(`${i18n.t('issue_was_resolved')}: ${resolution}`);
@@ -436,6 +470,7 @@ function Content({ session, profile, currentIssue, navigation, loading, statuses
         return updatedIssue;
       });
     } catch (error) {
+      pendingActionRef.current = false;
       alert(error);
     }
   };
