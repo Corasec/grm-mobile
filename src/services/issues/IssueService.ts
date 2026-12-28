@@ -13,7 +13,7 @@ import { databaseServiceInstance } from '../../utils/storageManager';
 const localRepository = new IssueLocalRepository();
 const remoteRepository = new IssueRemoteRepository();
 
-const issueService = new BaseService<Issue>(localRepository, remoteRepository);
+const issueService = new BaseService<Issue>(localRepository, remoteRepository, { synced: true });
 
 export async function fetchIssueList(endpointType: string, fetchAll: boolean = false, extraQueries: any[] | null = null, searchTerm: string | null = null): Promise<Issue[] | null> {
   try {
@@ -99,6 +99,7 @@ export const reporterIssueListSyncable: Syncable = {
   pushCreate: (raw, overrides) => issueService.pushCreate(raw, overrides),
   pushUpdate: (raw) => issueService.pushUpdate(raw),
   fetchOne: (id) => issueService.fetchOne(id),
+  toLocal: (item) => issueService.toLocal(item),
   tableName: TABLE_NAMES.issue,
 };
 

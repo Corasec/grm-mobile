@@ -16,7 +16,7 @@ import {
 const localRepository = new IssueAttachmentLocalRepository();
 const remoteRepository = new IssueAttachmentRemoteRepository();
 
-const issueAttachmentService = new BaseService<IssueAttachment>(localRepository, remoteRepository);
+const issueAttachmentService = new BaseService<IssueAttachment>(localRepository, remoteRepository, { synced: true });
 
 // Ensure local copy exists; if not and online, download using backend-supplied signed URL getter
 async function ensureLocalFile(record: IssueAttachmentLocalModel) {
@@ -135,6 +135,8 @@ export async function refetchAttachment(attachmentId: string) {
 export const issueAttachmentSyncable: Syncable = {
   // Steps and files of an issue (read for each issue changed on the server)
   fetchChildren: (parentId) => issueAttachmentService.fetchChildren(parentId),
+  toLocal: (item, parentId) => issueAttachmentService.toLocal(item, parentId),
+  syncKey: 'attachments',
   pushCreate: (raw, overrides) => issueAttachmentService.pushCreate(raw, overrides),
   tableName: TABLE_NAMES.issueAttachment,
 };

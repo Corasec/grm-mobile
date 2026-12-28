@@ -92,6 +92,11 @@ export async function purgeLocalData(): Promise<void> {
     await deleteAsync(`${documentDirectory}issues`, { idempotent: true }).catch(() => undefined);
   }
   await AsyncStorage.removeItem(INITIAL_DATA_FETCHED_STORAGE_KEY);
+  // Next synchronisation: everything received again, the screens read the server meanwhile
+  await AsyncStorage.multiRemove(['issue-sync-cursor', 'issue-sync-references-version']).catch(() => undefined);
+  const { setScreensReadThePhone } = require('../services/shared/readMode');
+  setScreensReadThePhone(false);
+  require('../services/shared/SyncService').syncServiceInstance?.stopTimers?.();
 }
 
 export const storeData = async (key, value) => {

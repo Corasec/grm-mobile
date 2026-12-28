@@ -33,6 +33,14 @@ export function keptForSync() {
 }
 
 import { logActivity } from '../../utils/activityLog';
+import { screensReadThePhone } from './readMode';
+
+/** Screens shown: a synchronisation if the last one is older than this (else nothing asked). */
+export const SCREEN_REFRESH_MIN_AGE_MS = 30 * 1000;
+function askFreshDataSoon() {
+  const { syncServiceInstance } = require('./SyncService');
+  syncServiceInstance?.syncIfOlderThan?.(SCREEN_REFRESH_MIN_AGE_MS)?.catch?.(() => undefined);
+}
 
 /**
  * The connection state given by the phone is only a hint: it said "offline" while the server
@@ -57,9 +65,23 @@ export class BaseService<T> {
      * reference: list of the configuration (statuses, categories, types...), refreshed by the
      * synchronisation (at most once an hour): the screens read the copy on the phone, the server
      * only when the phone has none yet (they asked it at each opening).
+     * synced: issues, steps and files, kept up to date by the synchronisation (one request, see
+     * SyncService): once the phone received them completely, the screens read the phone and ask
+     * a synchronisation when the last one is older than 30 s.
      */
-    private options: { reference?: boolean } = {}
+    private options: { reference?: boolean; synced?: boolean } = {}
   ) {}
+
+  /** Server record formatted for the local table (id as text, parent when given). */
+  toLocal(item: any, parentId: string | null = null): any | null {
+    const record: any = parentId == null
+      ? this.localRepository.fromRemoteToLocal(item)
+      : this.localRepository.fromRemoteToLocal(item, parentId);
+    if (!record || record.id == null) return null;
+    return parentId == null
+      ? { ...record, id: String(record.id) }
+      : { ...record, id: String(record.id), parent_id: String(parentId) };
+  }
 
   async bulkCreate(entries: T[]): Promise<void> {
     let formattedEntries = entries.slice();
@@ -112,6 +134,17 @@ export class BaseService<T> {
       try {
         const local = await this.localRepository.getAll(sortBy, sortOrder, null, null, parentId, null, null, true, extraQueries);
         if (local.results.length > 0) return local.results;
+      } catch (error) {
+        // Read from the server below
+      }
+    }
+
+    if (this.options.synced && !forceFetchFromLocal && !searchTerm && screensReadThePhone()) {
+      try {
+        this.forcePaginateFromLocalNoAccessToBackendList = true;
+        const local = await this.localRepository.getAll(sortBy, sortOrder, null, null, parentId, page, null, allPages, extraQueries);
+        askFreshDataSoon();
+        return local.results;
       } catch (error) {
         // Read from the server below
       }
