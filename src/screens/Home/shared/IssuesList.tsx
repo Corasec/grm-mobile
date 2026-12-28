@@ -8,14 +8,17 @@ import { useIssueStatus } from '../../../hooks/issues/useIssueStatus';
 import { useIssue } from '../../../hooks/issues/useIssue';
 import { useSelector } from 'react-redux';
 
-function IssueList({ assigneeIssueList, reporterIssueList }) {
+// The screen showing the lists passes its own useIssue() functions: the next pages then land in
+// the lists displayed (a second useIssue() here downloaded everything twice and kept the pages)
+function IssueList({ assigneeIssueList, reporterIssueList, issueControls = null }) {
   const customStyles = styles();
+  const ownControls = useIssue(false);
   const {
     fetchMoreReporterIssueList,
     fetchMoreAssigneeIssueList,
     fetchMoreResolvedIssueList,
     loading,
-  } = useIssue();
+  } = issueControls ?? ownControls;
   const { issueStatusList, getStatusById } = useIssueStatus();
   const { session, profile } = useSelector((state) => state.get('authentication').toObject());
 

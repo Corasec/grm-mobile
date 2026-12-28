@@ -71,6 +71,10 @@ type Props = {
 
 function Content({ session, profile, currentIssue, navigation, loading, statuses = [], updateIssue, getStatus }: Props) {
   const [issue, setIssue] = useState(currentIssue);
+  // Saved on the phone or received by a synchronisation: the screen follows the stored issue
+  useEffect(() => {
+    if (currentIssue) setIssue((prev) => ({ ...prev, ...currentIssue }));
+  }, [currentIssue]);
   const { createIssueComment } = useIssueComments(issue.id, true);
   const { createAttachment } = useIssueAttachments();
 
@@ -703,7 +707,7 @@ function renderHeaderAndActions(
             label={i18n.t('reject_issue')}
             tooltipLabel={i18n.t('reject_issue_help_description')}
             onShowDialog={_showRejectDialog}
-            isEnabled={(!hasActionsOrResolved || isAcceptEnabled) && isIssueAssignedToMe}
+            isEnabled={isAcceptEnabled && isIssueAssignedToMe}
           />
           <ActionButton
             label={i18n.t('record_steps_taken')}

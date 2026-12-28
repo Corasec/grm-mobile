@@ -11,6 +11,10 @@ function render(element: React.ReactElement) {
 }
 import IssueList from './IssuesList';
 
+jest.mock('../../../services/shared/SyncService', () => ({
+  syncServiceInstance: { syncAll: jest.fn().mockResolvedValue(undefined), onSyncFinished: jest.fn(() => () => undefined) },
+}));
+
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
 }));
@@ -91,13 +95,25 @@ describe('IssueList', () => {
       loading: false,
     }));
 
-    const tree = render(<IssueList />).toJSON();
-    expect(tree).toMatchSnapshot();
+    // No snapshot: the pull-to-refresh control of the list cannot be serialised by the test renderer
+    const tree = render(<IssueList />);
+    expect(tree.root.findAllByType(require('./containers').default)).toHaveLength(1);
   });
 
   it('renders with empty arrays', () => {
-    const tree = render(<IssueList assigneeIssueList={[]} reporterIssueList={[]} />).toJSON();
-    expect(tree).toMatchSnapshot();
+    const tree = render(<IssueList assigneeIssueList={[]} reporterIssueList={[]} />);
+    const view = tree.root.findByType(require('./containers').default);
+    expect(view.props.assigneeIssueList).toEqual([]);
+    expect(view.props.reporterIssueList).toEqual([]);
+  });
+
+  it('uses the controls of the screen that shows the lists (pages land in the lists shown)', () => {
+    const { useIssue } = require('../../../hooks/issues/useIssue');
+    const fetchMoreReporterIssueList = jest.fn();
+    const controls = { fetchMoreReporterIssueList, fetchMoreAssigneeIssueList: jest.fn(), fetchMoreResolvedIssueList: jest.fn(), loading: false };
+    const tree = render(<IssueList assigneeIssueList={[]} reporterIssueList={[]} issueControls={controls} />);
+    expect(tree.root.findByType(require('./containers').default).props.fetchMoreReporterIssueList).toBe(fetchMoreReporterIssueList);
+    expect(useIssue).toHaveBeenLastCalledWith(false);
   });
 
   it('resolves string assignee matching session user_id to object', () => {

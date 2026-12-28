@@ -82,6 +82,7 @@ export function useIssue(fetchIssues: boolean = true)  {
   }, [searchTerm, reporterIssueList, assigneeIssueList]);
 
   useEffect(() => {
+    if (!fetchIssues) return;
     const issuesCollection = database.get(TABLE_NAMES.issue);
 
     const subscription = issuesCollection
@@ -105,6 +106,8 @@ export function useIssue(fetchIssues: boolean = true)  {
   }, [database]);
 
   useEffect(() => {
+    // useIssue(false): actions only (create, update), the lists are not downloaded
+    if (!fetchIssues) return;
     if (assigneeIssueList === undefined) {
       fetchAssigneeIssueList(searchTerm);
     }
@@ -147,6 +150,10 @@ export function useIssue(fetchIssues: boolean = true)  {
       try {
         const [assigned, reported] = await Promise.all([loadAssigneeList(searchTerm), loadReporterList(searchTerm)]);
         if (!active) return;
+        // First pages again: the following ones can be loaded anew
+        setEndOfReportedListReached(false);
+        setEndOfAssigneeListReached(false);
+        setEndOfResolvedListReached(false);
         setAssigneeIssueList(assigned);
         setReporterIssueList(reported);
       } catch (error) {

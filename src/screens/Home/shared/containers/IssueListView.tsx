@@ -8,6 +8,7 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
+import { syncServiceInstance } from '../../../../services/shared/SyncService';
 import { useNavigation } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ToggleButton } from 'react-native-paper';
@@ -41,6 +42,17 @@ function IssueListView({
   availableTabs?: Array<'reported' | 'assigned' | 'resolved'>;
 }) {
   const navigation = useNavigation();
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await syncServiceInstance.syncAll();
+    } catch (error) {
+      // offline: the lists stay as they are
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const [selectedId, setSelectedId] = useState(null);
   const [status, setStatus] = useState<'reported' | 'assigned' | 'resolved'>('reported');
   const [displayedIssues, setDisplayedIssues] = useState<Issue[]>([]);
@@ -263,6 +275,10 @@ function IssueListView({
               )
             }
             keyExtractor={(item, index) => String(index)}
+            // Pull down: synchronise now (sends what waits, receives assignments); the lists
+            // reload after the synchronisation (useIssue)
+            refreshing={refreshing}
+            onRefresh={onRefresh}
             bounces={true}
             extraData={selectedId}
             onEndReached={(info) => {

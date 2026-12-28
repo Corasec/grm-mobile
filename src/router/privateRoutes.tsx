@@ -1,7 +1,7 @@
 import { DatabaseProvider } from '@nozbe/watermelondb/react';
 import { createStackNavigator } from '@react-navigation/stack';
 import React, { useEffect } from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { AppState, Dimensions, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { useDispatch, useSelector } from 'react-redux';
 import CustomLoadingSpinner from '../components/CustomLoadingSpinner/CustomLoadingSpinner';
@@ -164,6 +164,20 @@ const PrivateRoutes = () => {
         clearInterval(syncAllInterval);
       }
     };
+  }, [dbReady]);
+
+  // Back to the app (after a phone call, another app, the screen off): synchronise at once rather
+  // than wait for the next round, so the lists and the issue screens are up to date
+  useEffect(() => {
+    if (!dbReady) return undefined;
+    let lastState = AppState.currentState;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (lastState.match(/inactive|background/) && state === 'active') {
+        syncServiceInstance.syncAll().catch(() => undefined);
+      }
+      lastState = state;
+    });
+    return () => subscription.remove();
   }, [dbReady]);
 
   // Account deactivated in the dashboard or token deleted: block the app without deleting anything

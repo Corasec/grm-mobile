@@ -328,7 +328,7 @@ function Content({ task, phase, eadl, updatePhase }) {
   //               <TouchableOpacity onPress={() => onAttachmentRemove(item.id)}>
   //                 <AntDesign
   //                   style={{ margin: 10 }}
-  //                   name="closecircle"
+  //                   name="close-circle"
   //                   size={15}
   //                   color={"#707070"}
   //                 />

@@ -5,11 +5,8 @@ import { useIssue } from '../../../hooks/issues/useIssue';
 import IssuesList from "../shared/IssuesList";
 
 function IssueSearch() { 
-   const {
-    assigneeIssueList,
-    reporterIssueList,
-    loading,
-  } = useIssue();
+   const issueControls = useIssue();
+   const { assigneeIssueList, reporterIssueList, loading } = issueControls;
 
    if (loading) return <ActivityIndicator style={[{ marginTop: 10 }]}/>;
 
@@ -18,6 +15,7 @@ function IssueSearch() {
       <IssuesList
         assigneeIssueList={assigneeIssueList}
         reporterIssueList={reporterIssueList}
+        issueControls={issueControls}
       />
     </>
   );

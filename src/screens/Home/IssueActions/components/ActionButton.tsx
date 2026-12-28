@@ -36,10 +36,10 @@ export default function ActionButton({ label, tooltipLabel, onShowDialog, isEnab
         {isTooltipVisible && <Tooltip label={tooltipLabel} visible={true}/>}
 
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <TouchableOpacity onPress={onShowDialog}>
+          <TouchableOpacity onPress={onShowDialog} disabled={!isEnabled} testID="action-button">
             <AntDesign
               style={{ marginRight: 5 }}
-              name="rightsquare"
+              name="right-square"
               size={35}
               color={isEnabled ? colors.primary : colors.disabled}
             />

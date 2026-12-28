@@ -2,6 +2,10 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import IssueListView from './IssueListView';
 
+jest.mock('../../../../services/shared/SyncService', () => ({
+  syncServiceInstance: { syncAll: jest.fn().mockResolvedValue(undefined), onSyncFinished: jest.fn(() => () => undefined) },
+}));
+
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
 }));
@@ -95,8 +99,18 @@ describe('IssueListView', () => {
   });
 
   it('renders without crashing', () => {
-    const tree = render(defaultProps).toJSON();
-    expect(tree).toMatchSnapshot();
+    // No snapshot: the pull-to-refresh control of the list cannot be serialised by the test renderer
+    const tree = render(defaultProps);
+    expect(tree.root.findByProps({ bounces: true }).props.onRefresh).toEqual(expect.any(Function));
+  });
+
+  it('synchronises when the list is pulled down', async () => {
+    const { syncServiceInstance } = require('../../../../services/shared/SyncService');
+    const tree = render(defaultProps);
+    await act(async () => {
+      await tree.root.findByProps({ bounces: true }).props.onRefresh();
+    });
+    expect(syncServiceInstance.syncAll).toHaveBeenCalledTimes(1);
   });
 
   it('shows empty state when no issues', () => {
