@@ -172,6 +172,18 @@ function Content({ issue, session, profile }) {
         </View>
 
         <View>
+          <Text style={styles.stepSubtitle}>{i18n.t('location')}</Text>
+          <Text style={styles.stepDescription}>{issue.issueLocation?.name ?? '--'}</Text>
+        </View>
+
+        {issue.locationDescription ? (
+          <View testID="summary-location-details">
+            <Text style={styles.stepSubtitle}>{i18n.t('location_details')}</Text>
+            <Text style={styles.stepDescription}>{issue.locationDescription}</Text>
+          </View>
+        ) : null}
+
+        <View>
           <Text style={styles.stepSubtitle}>{i18n.t('step_3_field_title_2')}</Text>
           <Text style={styles.stepDescription}>{issue.issueType.name ?? '--'}</Text>
         </View>
