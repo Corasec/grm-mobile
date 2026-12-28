@@ -8,8 +8,11 @@ import Router from "./src/router";
 import AppUpdatePrompt from "./src/components/AppUpdatePrompt/AppUpdatePrompt";
 import { applyFontScaleLimit } from "./src/utils/fontScale";
 import CrashScreen, { installCrashHandler } from "./src/components/CrashScreen/CrashScreen";
+import { startActivityLog } from "./src/utils/activityWatchers";
 
 installCrashHandler();
+// Activity log of the test versions (Profile > Journal de l'appli); nothing in the published one
+startActivityLog();
 
 // The phone's font size still applies, up to a limit, so screens keep fitting
 // (field report 2026-12-04: "Next" out of reach with a large font).

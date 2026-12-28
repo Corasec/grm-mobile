@@ -1,0 +1,60 @@
+// Each request is logged with its answer, or why there was none.
+jest.mock('../../config', () => ({ __esModule: true, default: { API_AUTH_BASE_URL: 'http://server' } }));
+jest.mock('./appVersion', () => ({ appVersion: 'test' }));
+jest.mock('./session', () => ({ isAppVersionObsolete: () => false, isSessionRejected: () => false, notifySessionRejected: () => undefined }));
+jest.mock('expo-file-system/legacy', () => ({ documentDirectory: null }));
+jest.mock('expo-constants', () => ({ expoConfig: { extra: { activityLog: true } } }));
+
+import request, { client } from './request';
+import { getActivityEntries, resetActivityLogForTests } from './activityLog';
+
+function answer(fn: (options: any) => any) {
+  client.defaults.adapter = async (options: any) => fn(options);
+}
+
+beforeEach(() => resetActivityLogForTests());
+
+describe('requests in the activity log', () => {
+  it('answer: method, address, status, duration, size', async () => {
+    answer((options) => ({ data: { results: [1] }, status: 200, statusText: 'OK', headers: {}, config: options }));
+    await request({ url: '/issues/assignee/', method: 'GET', params: new URLSearchParams({ page: '1' }) });
+    const entry = getActivityEntries()[0];
+    expect(entry.m).toBe('GET /issues/assignee/?page=1 200');
+    expect(entry.d).toEqual(expect.objectContaining({ size: expect.any(Number), duration_ms: expect.any(Number) }));
+  });
+
+  it('refusal: status and field names, never their values', async () => {
+    answer((options) => {
+      const error: any = new Error('Request failed');
+      error.config = options;
+      error.response = { status: 400, data: { errors: { status: ['Étape non permise'] } } };
+      throw error;
+    });
+    await expect(request({ url: '/issues/248/update/', method: 'PATCH', data: '{}' })).rejects.toBeTruthy();
+    const entry = getActivityEntries()[0];
+    expect(entry.m).toBe('PATCH /issues/248/update/ 400');
+    expect(entry.d?.fields).toBe('status');
+  });
+
+  it('no answer: timeout or network', async () => {
+    answer((options) => {
+      const error: any = new Error('timeout of 30000ms exceeded');
+      error.config = options;
+      error.code = 'ECONNABORTED';
+      error.request = {};
+      throw error;
+    });
+    await expect(request({ url: '/issues/reporter/', method: 'GET' })).rejects.toBeTruthy();
+    answer((options) => {
+      const error: any = new Error('Network Error');
+      error.config = options;
+      error.request = {};
+      throw error;
+    });
+    await expect(request({ url: '/issues/reporter/', method: 'GET' })).rejects.toBeTruthy();
+    expect(getActivityEntries().map((entry) => entry.m)).toEqual([
+      'GET /issues/reporter/ TIMEOUT',
+      'GET /issues/reporter/ NO ANSWER',
+    ]);
+  });
+});

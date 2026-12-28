@@ -15,6 +15,7 @@ import {
 import { syncServiceInstance } from "../services/shared/SyncService";
 import { initialSync, isSyncInitialized } from "../utils/networkMonitor";
 import { databaseServiceInstance } from "../utils/storageManager";
+import { logScreen } from "../utils/activityWatchers";
 
 const Router = ({ theme }) => {
   const dispatch = useDispatch();
@@ -92,7 +93,7 @@ const Router = ({ theme }) => {
   if (loading || !fontsLoaded) return <View />;
 
   return (
-    <NavigationContainer theme={theme || DefaultTheme}>
+    <NavigationContainer theme={theme || DefaultTheme} onStateChange={logScreen}>
       { session ? <PrivateRoutes /> : <PublicRoutes /> }
     </NavigationContainer>
   );

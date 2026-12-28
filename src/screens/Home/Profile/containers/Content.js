@@ -16,6 +16,7 @@ import {
   isFacilitator,
 } from '../../../../utils/account';
 import { displayVersion } from '../../../../utils/appVersion';
+import { isActivityLogEnabled } from '../../../../utils/activityLog';
 import { colors } from '../../../../utils/colors';
 import ProfileItem from '../components/ProfileItem';
 import SmallCard from '../components/SmallCard';
@@ -122,6 +123,11 @@ function Content({ issues, session, profile, department, statuses }) {
         <Button color={colors.primary} icon="key-outline" onPress={() => navigation.navigate('ChangePassword')}>
           {i18n.t('change_password')}
         </Button>
+        {isActivityLogEnabled() ? (
+          <Button testID="open-activity-log" color={colors.primary} icon="text-box-search-outline" onPress={() => navigation.navigate('ActivityLog')}>
+            {i18n.t('activity_log')}
+          </Button>
+        ) : null}
         <Button color={colors.primary} onPress={() => dispatch(logout())}>
           {i18n.t('logout')}
         </Button>
