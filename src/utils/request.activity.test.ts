@@ -69,4 +69,19 @@ describe('requests in the activity log', () => {
     expect(headers['Cache-Control']).toBe('no-cache');
     expect(headers['Pragma']).toBe('no-cache');
   });
+
+  it('sends the Android version and the phone model', async () => {
+    const { Platform } = require('react-native');
+    Platform.OS = 'android';
+    Object.defineProperty(Platform, 'Version', { configurable: true, get: () => 35 });
+    Object.defineProperty(Platform, 'constants', { configurable: true, get: () => ({ Brand: 'samsung', Model: 'SM-A055F' }) });
+    let sent: any = null;
+    answer((options) => {
+      sent = options.headers;
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config: options };
+    });
+    await request({ url: '/issues/sync/', method: 'GET' });
+    expect(sent['Device-Os']).toBe('android 35');
+    expect(sent['Device-Model']).toBe('samsung SM-A055F');
+  });
 });
