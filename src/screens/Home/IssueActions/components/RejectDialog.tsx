@@ -1,3 +1,4 @@
+import DismissKeyboard from '../../../../components/DismissKeyboard/DismissKeyboard';
 import React from 'react';
 import { View } from 'react-native';
 import { Portal, Dialog, Paragraph, TextInput, Button } from 'react-native-paper';
@@ -40,6 +41,7 @@ const RejectDialog = ({
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss}>
+        <DismissKeyboard>
         <Dialog.Content>
           {!rejectedDialog ? (
             <Paragraph>{i18n.t('you_are_rejecting')}</Paragraph>
@@ -102,6 +104,7 @@ const RejectDialog = ({
             </Button>
           </Dialog.Actions>
         )}
+        </DismissKeyboard>
       </Dialog>
     </Portal>
   );
