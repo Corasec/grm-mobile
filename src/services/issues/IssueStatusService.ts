@@ -23,8 +23,6 @@ export async function fetchIssueStatusList(): Promise<IssueStatus[]> {
 }
 
 export const issueStatusSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) =>
-    issueStatusService.pushChanges({ changes, lastPulledAt }),
   pullChanges: ({ tableName, lastPulledAt }) => issueStatusService.pullChanges({ tableName, lastPulledAt }),
   tableName:  TABLE_NAMES.issueStatus,
 };

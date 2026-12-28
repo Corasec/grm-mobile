@@ -1,9 +1,8 @@
-import { BaseService, CreatedResponseWithBackendId, WatermelonId } from '../shared/BaseService';
+import { BaseService } from '../shared/BaseService';
 import { TABLE_NAMES } from "../../migrations/tableName";
 import { IssueComment } from "../../models/issues/IssueComment";
 import { IssueCommentLocalRepository } from "../../repositories/local/issues/IssueCommentLocalRepository";
 import IssueCommentRemoteRepository from "../../repositories/remote/issues/IssueCommentRemoteRepository";
-import { SyncStatus } from '@nozbe/watermelondb/Model';
 import type {
   OfflinePagingInitialTrackingInfo,
   OfflinePaginatedListRequestControls,
@@ -66,14 +65,8 @@ export async function createIssueComment(issueComment: IssueComment): Promise<Is
 }
 
 export const issueCommentSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) =>
-    issueCommentService.pushChanges({ changes, lastPulledAt }),
-  pullChanges: ({ tableName, lastPulledAt, forceFetchAllPages, parentChanges }) =>
-    issueCommentService.pullChanges({ tableName, lastPulledAt, forceFetchAllPages, parentChanges  }),
+  // Steps and files of an issue (read for each issue changed on the server)
+  fetchChildren: (parentId) => issueCommentService.fetchChildren(parentId),
+  pushCreate: (raw, overrides) => issueCommentService.pushCreate(raw, overrides),
   tableName: TABLE_NAMES.issueComment,
-  replaceParentIds: (
-    idsToReplace: [CreatedResponseWithBackendId, WatermelonId][],
-    status?: SyncStatus
-  ) =>
-    issueCommentService.replaceParentIdProperty(idsToReplace as any, status) as any,
 };

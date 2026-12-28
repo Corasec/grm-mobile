@@ -168,6 +168,9 @@ export class IssueRemoteRepository extends BaseRemoteRepository<Issue> {
       contact_information: item.contact_information,
       ongoing_issue: item.ongoing_issue,
       tracking_code: item.tracking_code,
+      // Sent again (answer lost, synchronisation retried): the server answers with the issue it
+      // already has instead of refusing the code
+      return_existing: true,
     };
 
     const url = `${this.baseUrl}/create/`;
@@ -188,6 +191,8 @@ export class IssueRemoteRepository extends BaseRemoteRepository<Issue> {
       return jsonData;
     } catch (error) {
       console.error('Error creating issue at remote', error.message);
+      // The synchronisation needs to know why (network or refusal by the server)
+      throw error;
     }
   }
 
@@ -196,7 +201,7 @@ export class IssueRemoteRepository extends BaseRemoteRepository<Issue> {
   }
 
   async fetchById(id: string): Promise<Issue> {
-    const url = `${this.baseUrl}/${id}`;
+    const url = `${this.baseUrl}/${id}/`;
     const requestOptions = {
       url,
       method: 'GET',
@@ -207,7 +212,8 @@ export class IssueRemoteRepository extends BaseRemoteRepository<Issue> {
       });
 
       const jsonData: any = response.data;
-      return jsonData.results;
+      // The detail endpoint answers with the issue itself
+      return jsonData?.results ?? jsonData;
     } catch (error) {
       console.error('Error at fetching issues from remote', error.message);
     }
@@ -246,6 +252,8 @@ export class IssueRemoteRepository extends BaseRemoteRepository<Issue> {
       return jsonData;
     } catch (error) {
       console.error('Error updating issue at remote', error.message);
+      // The synchronisation needs to know why (network or refusal by the server)
+      throw error;
     }
   }
 }

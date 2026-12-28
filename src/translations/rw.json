@@ -249,5 +249,9 @@
   "issue_not_assigned": "Ntirirahabwa urishinzwe",
   "history_system_author": "Sisitemu ya eMGP",
   "training_banner_title": "KONTI Y'AMAHUGURWA",
-  "training_banner_text": "Ahantu ho kwitoza: ibibazo biguma mu midugudu y'amahugurwa kandi nta butumwa bwoherezwa."
+  "training_banner_text": "Ahantu ho kwitoza: ibibazo biguma mu midugudu y'amahugurwa kandi nta butumwa bwoherezwa.",
+  "sync_refused_issue": "Ikirego {{code}} cyanzwe na seriveri: {{message}}. Kigumye kuri telefone.",
+  "sync_refused_update": "Igikorwa ku kirego {{code}} cyanzwe na seriveri: {{message}}. Verisiyo ya seriveri yagaruwe.",
+  "sync_refused_step": "Intambwe ntiyemewe na seriveri: {{message}}",
+  "issue_refused_by_server": "Cyanzwe na seriveri: {{message}}"
 }

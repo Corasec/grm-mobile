@@ -20,6 +20,7 @@ import { getSessionData } from '../../../../store/ducks/authentication.duck';
 import { Issue } from '../../../../models/issues/Issue';
 import { IssueStatus } from '../../../../models/issues/IssueStatus';
 import { hasAssignee } from '../../../../utils/reportedIssues';
+import { pendingUploadText } from '../../../../utils/syncRefusals';
 
 function IssueListView({
   fetchMoreAssigneeIssueList,
@@ -161,7 +162,7 @@ function IssueListView({
             </Text>
             {item.pending_upload ? (
               <Text style={[styles.subTitle, { color: colors.inProgress }]} testID="issue-pending-upload">
-                {i18n.t('issue_pending_upload')}
+                {pendingUploadText(item)}
               </Text>
             ) : !hasAssignee(item) ? (
               <Text style={[styles.subTitle, { color: colors.inProgress }]} testID="issue-not-assigned">

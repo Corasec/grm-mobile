@@ -55,10 +55,14 @@ describe('SyncService', () => {
     (synchronize as jest.Mock).mockImplementationOnce(async ({ pullChanges }) => {
       pullResult = await pullChanges({ lastPulledAt: 1700000000000 });
     });
-    const service = new SyncService([{ tableName: 'issue', pullChanges: jest.fn().mockResolvedValue({ changes: {} }), pushChanges: jest.fn() } as any]);
+    const service = new SyncService([
+      { tableName: 'issue', pullChanges: jest.fn().mockResolvedValue({ tableName: 'issue', records: [], failed: false }) } as any,
+    ]);
+    const before = Date.now();
     await service.syncAll();
-    // Resolved (not rejected): WatermelonDB goes on with the push; same date of last reception
-    expect(pullResult).toEqual({ changes: {}, timestamp: 1700000000000 });
+    // Resolved (not rejected): WatermelonDB goes on with the push; the reception is complete
+    expect(pullResult.changes).toEqual({ issue: { created: [], updated: [], deleted: [] } });
+    expect(pullResult.timestamp).toBeGreaterThanOrEqual(before);
   });
 
   it('skips an automatic synchronisation when one just ran', async () => {

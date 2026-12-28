@@ -18,6 +18,8 @@ import { INITIAL_DATA_FETCHED_STORAGE_KEY } from '../utils/constants';
 import { hasMobileAccountType } from '../utils/account';
 import { databaseServiceInstance, getData, hasUnsentLocalChanges, storeData } from '../utils/storageManager';
 import { onSessionRejected } from '../utils/session';
+import { showToast } from '../utils/utils';
+import { refusalText } from '../utils/syncRefusals';
 import notifee, { EventType } from '@notifee/react-native';
 import { useNavigation } from '@react-navigation/native';
 import { clearAttention, refreshAttention } from '../services/attentionService';
@@ -118,6 +120,15 @@ const PrivateRoutes = () => {
       setProfileLoaded(true);
     }
   };
+
+  // What the server did not take from this phone: told once, the issue list keeps showing it
+  useEffect(
+    () =>
+      syncServiceInstance.onRefusals((refusals) => {
+        refusals.forEach((refusal) => showToast(refusalText(refusal)));
+      }),
+    []
+  );
 
   useEffect(() => {
     const loadProfile = async () => {

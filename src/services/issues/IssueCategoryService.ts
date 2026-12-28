@@ -19,8 +19,6 @@ export async function fetchIssueCategoriesList(): Promise<IssueCategory[] | null
 }
 
 export const issueCategorySyncable: Syncable = {
-    pushChanges: ({ changes, lastPulledAt }) =>
-      issueCategoryService.pushChanges({ changes, lastPulledAt }),
     pullChanges: ({ tableName, lastPulledAt }) => issueCategoryService.pullChanges({ tableName, lastPulledAt }),
     tableName:  TABLE_NAMES.issueCategory,
 };

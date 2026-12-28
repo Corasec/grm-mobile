@@ -3,7 +3,11 @@ import renderer, { act } from 'react-test-renderer';
 import IssueListView from './IssueListView';
 
 jest.mock('../../../../services/shared/SyncService', () => ({
-  syncServiceInstance: { syncAll: jest.fn().mockResolvedValue(undefined), onSyncFinished: jest.fn(() => () => undefined) },
+  syncServiceInstance: {
+    syncAll: jest.fn().mockResolvedValue(undefined),
+    onSyncFinished: jest.fn(() => () => undefined),
+    getIssueRefusalByTrackingCode: jest.fn((code) => (code === 'R' ? { message: 'Lieu interdit' } : null)),
+  },
 }));
 
 jest.mock('@react-navigation/native', () => ({
@@ -12,7 +16,7 @@ jest.mock('@react-navigation/native', () => ({
 
 jest.mock('../../../../translations/i18n', () => ({
   i18n: {
-    t: (key) => {
+    t: (key, params) => {
       const map = {
         label_reference: 'Ref',
         days_ago: 'days ago',
@@ -22,6 +26,7 @@ jest.mock('../../../../translations/i18n', () => ({
         resolved: 'Resolved',
         no_results: 'No results found',
       };
+      if (key === 'issue_refused_by_server') return `Refused: ${params.message}`;
       return map[key] || key;
     },
   },
@@ -204,5 +209,12 @@ describe('IssueListView', () => {
     const tree = render({ ...defaultProps, reporterIssueList });
     expect(tree.root.findAllByProps({ testID: 'issue-not-assigned' }).filter((n) => typeof n.type === 'string')).toHaveLength(1);
     expect(tree.root.findAllByProps({ testID: 'issue-pending-upload' }).filter((n) => typeof n.type === 'string')).toHaveLength(1);
+  });
+
+  it('shows why the server refused an issue not sent yet', () => {
+    const reporterIssueList = [makeIssue({ id: '4', tracking_code: 'R', assignee: null, pending_upload: true })];
+    const tree = render({ ...defaultProps, reporterIssueList });
+    const marker = tree.root.findAllByProps({ testID: 'issue-pending-upload' }).filter((n) => typeof n.type === 'string')[0];
+    expect(marker.props.children).toBe('Refused: Lieu interdit');
   });
 });

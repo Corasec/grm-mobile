@@ -1,4 +1,4 @@
-import { BaseService, CreatedResponseWithBackendId, WatermelonId } from '../shared/BaseService';
+import { BaseService } from '../shared/BaseService';
 import { TABLE_NAMES } from "../../migrations/tableName";
 import { IssueAttachment, IssueAttachmentLocalModel } from "../../models/issues/IssueAttachment";
 import { IssueAttachmentLocalRepository } from "../../repositories/local/issues/IssueAttachmentLocalRepository";
@@ -12,7 +12,6 @@ import {
   makeDirectoryAsync,
   documentDirectory,
 } from 'expo-file-system/legacy';
-import { SyncStatus } from '@nozbe/watermelondb/Model';
 
 const localRepository = new IssueAttachmentLocalRepository();
 const remoteRepository = new IssueAttachmentRemoteRepository();
@@ -134,14 +133,8 @@ export async function refetchAttachment(attachmentId: string) {
 }
 
 export const issueAttachmentSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) =>
-    issueAttachmentService.pushChanges({ changes, lastPulledAt }),
-  pullChanges: ({ tableName, lastPulledAt, forceFetchAllPages, parentChanges }) =>
-    issueAttachmentService.pullChanges({ tableName, lastPulledAt, forceFetchAllPages, parentChanges }),
+  // Steps and files of an issue (read for each issue changed on the server)
+  fetchChildren: (parentId) => issueAttachmentService.fetchChildren(parentId),
+  pushCreate: (raw, overrides) => issueAttachmentService.pushCreate(raw, overrides),
   tableName: TABLE_NAMES.issueAttachment,
-  replaceParentIds: (
-    idsToReplace: [CreatedResponseWithBackendId, WatermelonId][],
-    status?: SyncStatus
-  ) =>
-    issueAttachmentService.replaceParentIdProperty(idsToReplace as any, status) as any,
 };

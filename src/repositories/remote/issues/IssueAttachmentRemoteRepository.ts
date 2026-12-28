@@ -52,6 +52,8 @@ class IssueAttachmentRemoteRepository extends BaseRemoteRepository<IssueAttachme
       return jsonData;
     } catch (error) {
       console.error('Error creating issue attachment at remote', error.message);
+      // The synchronisation needs to know why (network or refusal by the server)
+      throw error;
     }
   }
 

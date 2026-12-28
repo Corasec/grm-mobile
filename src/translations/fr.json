@@ -331,5 +331,9 @@
   "issue_not_assigned": "Pas encore assignée",
   "history_system_author": "Système eMGP",
   "training_banner_title": "COMPTE DE FORMATION",
-  "training_banner_text": "Espace d'entraînement : les plaintes restent dans les villages de formation et aucun message n'est envoyé."
+  "training_banner_text": "Espace d'entraînement : les plaintes restent dans les villages de formation et aucun message n'est envoyé.",
+  "sync_refused_issue": "Plainte {{code}} refusée par le serveur : {{message}}. Elle reste sur le téléphone.",
+  "sync_refused_update": "Action sur la plainte {{code}} refusée par le serveur : {{message}}. La version du serveur a été rétablie.",
+  "sync_refused_step": "Une étape n'a pas été acceptée par le serveur : {{message}}",
+  "issue_refused_by_server": "Refusée par le serveur : {{message}}"
 }

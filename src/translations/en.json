@@ -263,5 +263,9 @@
   "issue_not_assigned": "Not assigned yet",
   "history_system_author": "eMGP system",
   "training_banner_title": "TRAINING ACCOUNT",
-  "training_banner_text": "Practice area: issues stay in the training villages and no message is sent."
+  "training_banner_text": "Practice area: issues stay in the training villages and no message is sent.",
+  "sync_refused_issue": "Issue {{code}} refused by the server: {{message}}. It stays on the phone.",
+  "sync_refused_update": "Action on issue {{code}} refused by the server: {{message}}. The server version was restored.",
+  "sync_refused_step": "A step was not accepted by the server: {{message}}",
+  "issue_refused_by_server": "Refused by the server: {{message}}"
 }

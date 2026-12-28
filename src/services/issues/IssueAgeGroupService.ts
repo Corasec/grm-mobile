@@ -22,7 +22,6 @@ export async function fetchIssueAgeGroupList(): Promise<IssueAgeGroup[] | null> 
 }
 
 export const issueAgeGroupListSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) => issueAgeGroupService.pushChanges({ changes, lastPulledAt }),
   pullChanges: ({ tableName, lastPulledAt }) => issueAgeGroupService.pullChanges({ tableName, lastPulledAt }),
   tableName:  TABLE_NAMES.issueAgeGroup,
 };

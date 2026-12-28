@@ -19,8 +19,6 @@ export async function fetchIssueSubComponentsList(): Promise<IssueSubComponent[]
 }
 
 export const issueSubComponentSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) =>
-    issueSubComponentService.pushChanges({ changes, lastPulledAt }),
   pullChanges: ({ tableName, lastPulledAt }) => issueSubComponentService.pullChanges({ tableName, lastPulledAt }),
   tableName:  TABLE_NAMES.issueSubComponent,
 };

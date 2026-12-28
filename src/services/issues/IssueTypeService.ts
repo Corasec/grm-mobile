@@ -19,8 +19,6 @@ export async function fetchIssueTypesList(): Promise<IssueType[] | null> {
 }
 
 export const issueTypeSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) =>
-    issueTypeService.pushChanges({ changes, lastPulledAt }),
   pullChanges: ({ tableName, lastPulledAt }) => issueTypeService.pullChanges({ tableName, lastPulledAt }),
   tableName:  TABLE_NAMES.issueType,
 };

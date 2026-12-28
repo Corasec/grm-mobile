@@ -1,28 +1,44 @@
-import { Model } from '@nozbe/watermelondb';
+import { Database, Model, Q } from '@nozbe/watermelondb';
+import { sanitizedRaw } from '@nozbe/watermelondb/RawRecord';
 import { SyncDatabaseChangeSet, synchronize } from '@nozbe/watermelondb/sync';
-import type { CreatedResponseWithBackendId, WatermelonId } from './BaseService';
 import { watermelonController } from './BaseService';
 import { TABLE_NAMES } from '../../migrations/tableName';
-import { fetchIssueList } from '../issues/IssueService';
 import { Syncable } from './types';
 import { databaseServiceInstance } from '../../utils/storageManager';
-import { removeDuplicates } from '../../utils/utils';
-import { Issue } from '../../models/issues/Issue';
 import schema from '../../migrations/appSchema';
+import { isRefusedByServer, isServerId, refusalMessage } from './syncErrors';
 
-// Local database schema version, shown with the app version ("v <app> - <db>") for support.
+// Local database schema version, shown with the app version for support.
 export const DB_VERSION = schema.version;
 
+/**
+ * Each reception asks again for what changed a little before the previous one: a phone clock
+ * ahead of the server, or a change saved on the server during the previous reception, is not
+ * missed. Receiving a record twice is harmless.
+ */
+export const PULL_MARGIN_MS = 10 * 60 * 1000;
+
+/** Why the server did not take something from this phone (shown to the person). */
+export type SyncRefusal = {
+  table: string;
+  id: string;
+  message: string;
+  /** created: still on the phone, sent again at each synchronisation. update: the server version was restored. */
+  kind: 'created' | 'update';
+  trackingCode?: string | null;
+};
+
+type ServerId = { table: string; localId: string; serverId: string; parentId?: string };
+
+type TableChanges = { created: any[]; updated: any[]; deleted: string[] };
+
+const CHILD_TABLES: string[] = [TABLE_NAMES.issueComment, TABLE_NAMES.issueAttachment];
+
 export class SyncService {
-  createdRecordsPostPushedWithNewBackendIDsPerTable: {
-    [key: string]: [CreatedResponseWithBackendId, WatermelonId][];
-  } = {};
-  firstSync = false;
   isSyncFinished = true;
 
-  private pushedParentChanges: any;
-  private markedTimestamp: number;
-  private pulledParentsChanges: SyncDatabaseChangeSet = null;
+  private refusals = new Map<string, SyncRefusal>();
+  private refusalListeners = new Set<(refusals: SyncRefusal[]) => void>();
 
   constructor(
     private syncables: Syncable[] = [],
@@ -111,317 +127,333 @@ export class SyncService {
     return true;
   }
 
-  private async runSyncSteps(): Promise<void> {
+  /** Why the server refused a record of this phone (null when it was not refused). */
+  getRefusal(table: string, id: string): SyncRefusal | null {
+    return this.refusals.get(`${table}:${id}`) ?? null;
+  }
 
-    // Synchronize Parent Elements
+  /** Refused issue of the phone, found by its tracking code (the list shows the code). */
+  getIssueRefusalByTrackingCode(trackingCode: string | null | undefined): SyncRefusal | null {
+    if (!trackingCode) return null;
+    for (const refusal of this.refusals.values()) {
+      if (refusal.table === TABLE_NAMES.issue && refusal.trackingCode === trackingCode) return refusal;
+    }
+    return null;
+  }
+
+  /** Called after a synchronisation in which the server refused something new. */
+  onRefusals(listener: (refusals: SyncRefusal[]) => void): () => void {
+    this.refusalListeners.add(listener);
+    return () => this.refusalListeners.delete(listener);
+  }
+
+  /**
+   * One synchronisation, in a single WatermelonDB `synchronize`:
+   * 1. reception: lists (issues, reference tables), then all the steps and files of each issue
+   *    received; copies kept under a phone id of records the server already has are removed;
+   * 2. sending: issues created, issue changes, then steps and files. What is not sent (network,
+   *    issue not on the server yet, refusal) stays on the phone for the next synchronisation,
+   *    without holding back the rest;
+   * 3. records created on the server take the server id on the phone, with their steps and files.
+   */
+  private async runSyncSteps(): Promise<void> {
+    const database = databaseServiceInstance.database;
+    const serverIds: ServerId[] = [];
+    const toRestore: string[] = [];
+    const refusals: SyncRefusal[] = [];
+
     try {
       await synchronize({
-        database: databaseServiceInstance.database,
-        pullChanges: async ({ lastPulledAt, schemaVersion, migration }) => {
-          this.pulledParentsChanges = {};
-
-          if (!lastPulledAt) {
-            this.firstSync = true;
-          }
-
-          const timestamp = Date.now();
-
-          this.markedTimestamp = timestamp;
-
-          for (const syncable of this.syncables) {
-            const syncableChanges = await syncable.pullChanges({
-              tableName: syncable.tableName,
-              lastPulledAt,
-            });
-
-            // Keep temporarily replaced records with new backend ID
-            // TODO: handle assignee - reporter
-            this.createdRecordsPostPushedWithNewBackendIDsPerTable = {
-              ...this.createdRecordsPostPushedWithNewBackendIDsPerTable,
-              [syncable.tableName]: syncableChanges.createdRecordsPostPushedWithNewBackendIDs,
-            };
-
-            // Create unique issue list from remote lists
-            if (
-              this.pulledParentsChanges &&
-              this.pulledParentsChanges.issue &&
-              syncableChanges.changes &&
-              syncableChanges.changes.issue
-            ) {
-              const createdUniqueArray = Array.from(
-                new Map(
-                  [
-                    ...(this.pulledParentsChanges.issue.created || []),
-                    ...(syncableChanges.changes.issue.created || []),
-                  ].map((item) => [item.id, item])
-                ).values()
-              );
-
-              const updatedUniqueArray = Array.from(
-                new Map(
-                  [
-                    ...(this.pulledParentsChanges.issue.updated || []),
-                    ...(syncableChanges.changes.issue.updated || []),
-                  ].map((item) => [item.id, item])
-                ).values()
-              );
-
-              const deletedUniqueArray = [
-                ...(this.pulledParentsChanges.issue.deleted || []),
-                ...(syncableChanges.changes.issue.deleted || []),
-              ];
-
-              this.pulledParentsChanges = {
-                ...this.pulledParentsChanges,
-                issue: {
-                  created: createdUniqueArray,
-                  updated: updatedUniqueArray,
-                  deleted: deletedUniqueArray,
-                },
-              };
-            } else {
-              this.pulledParentsChanges = {
-                ...syncableChanges.changes,
-                ...this.pulledParentsChanges,
-              };
-            }
-          }
-
-          const hasData = Object.values(this.pulledParentsChanges ?? {}).some((table) =>
-            Object.values(table ?? {}).some(
-              (arr: unknown) => Array.isArray(arr) && (arr as unknown[]).length > 0
-            )
-          );
-          if (!hasData) {
-            this.pulledParentsChanges = null;
-            // First synchronisation: nothing received means a network problem, try again later
-            if (!lastPulledAt) {
-              return Promise.reject('No parent elements at changes object available or network error');
-            }
-            // Nothing new on the server: still go on, so that what waits on the phone (issues,
-            // steps) is sent. The date of the last reception stays the same (nothing is missed).
-            return { changes: {}, timestamp: lastPulledAt };
-          }
-          console.log(`🍉 Changes pulled successfully. Timestamp: ${timestamp}`);
-          return { changes: this.pulledParentsChanges, timestamp };
-        },
-
-        pushChanges: async ({ changes, lastPulledAt }) => {
-          // console.log('Pushing CHANGES: ', JSON.stringify(changes, null, 2));
-          console.log(`🍉 Pushing with lastPulledAt = ${lastPulledAt}`);
-
-          this.pushedParentChanges = changes;
-
-          for (const syncable of this.syncables) {
-            await syncable.pushChanges({ changes, lastPulledAt });
-          }
-
-          // Check if child items with real parent ids exists to
-          // create them too (adding comments to an old existing issue for example)
-          let _childChanges: {
-            [key: string]: { created: any[]; updated: any[]; deleted: any[] };
-          } = {};
-          for (const syncable of this.childSyncables) {
-            let childChanges = {};
-
-            const createdChildChanges = changes[syncable.tableName].created.map((i) =>
-              !!i.parent_id ? { ...i, parent_id: String(i.parent_id) } : null
-            );
-
-            const updatedChildChanges = changes[syncable.tableName].updated.map((i) =>
-              !!i.parent_id ? { ...i, parent_id: String(i.parent_id) } : null
-            );
-
-            const deletedChildChanges = changes[syncable.tableName].deleted;
-
-            _childChanges[syncable.tableName] = {
-              created: createdChildChanges,
-              updated: updatedChildChanges,
-              deleted: deletedChildChanges,
-            };
-
-            if (
-              createdChildChanges.length > 0 ||
-              updatedChildChanges.length > 0 ||
-              deletedChildChanges.length > 0
-            ) {
-              await syncable.pushChanges({ changes: _childChanges, lastPulledAt });
-            }
-          }
-
-          console.log(`🍉 Changes pushed successfully.`);
-        },
+        database,
+        pullChanges: ({ lastPulledAt }) => this.pull(database, lastPulledAt ?? null),
+        pushChanges: ({ changes }) => this.push(changes as any, serverIds, toRestore, refusals),
         sendCreatedAsUpdated: true,
       });
     } catch (error) {
-      this.isSyncFinished = true;
-      console.log('SyncAll() error: ', error);
+      console.log('Synchronisation not completed', error?.message ?? error);
     }
 
-    // Update Everything locally. Also, manually push old child items with new parent ids
-    // using child syncables with their BE generated parent_ids and mark them as synced locally
     try {
-      if (this.pushedParentChanges) {
+      await this.applyServerIds(database, serverIds);
+    } catch (error) {
+      console.log('Server ids not applied', error?.message ?? error);
+    }
+    await this.restoreFromServer(database, toRestore);
+    this.keepRefusals(refusals);
+  }
+
+  // --- 1. Reception --------------------------------------------------------------------------
+
+  private async pull(database: Database, lastPulledAt: number | null) {
+    const startedAt = Date.now();
+    const since = lastPulledAt ? Math.max(0, lastPulledAt - PULL_MARGIN_MS) : null;
+    let failed = false;
+    const changes: Record<string, TableChanges> = {};
+    const tableOf = (name: string) => {
+      if (!changes[name]) changes[name] = { created: [], updated: [], deleted: [] };
+      return changes[name];
+    };
+
+    // Lists (an issue can come from both the reporter and the assignee lists)
+    const received = new Map<string, Map<string, any>>();
+    for (const syncable of this.syncables) {
+      if (!syncable.pullChanges) continue;
+      try {
+        const result = await syncable.pullChanges({ tableName: syncable.tableName, lastPulledAt: since });
+        if (result.failed) failed = true;
+        const records = received.get(syncable.tableName) ?? new Map<string, any>();
+        result.records.forEach((record) => records.set(String(record.id), record));
+        received.set(syncable.tableName, records);
+      } catch (error) {
+        failed = true;
+      }
+    }
+    received.forEach((records, name) => {
+      tableOf(name).updated = Array.from(records.values());
+    });
+
+    const issues = changes[TABLE_NAMES.issue]?.updated ?? [];
+    if (issues.length > 0) {
+      // Issues kept under a phone id that the server already has (sent, answer lost)
+      await this.dropLocalCopies(database, issues, tableOf(TABLE_NAMES.issue));
+
+      // Steps and files: all of those of each issue received
+      for (const issue of issues) {
         for (const syncable of this.childSyncables) {
-          const parentTableName = getParentTableName(syncable.tableName);
-
-          // Prepare database items with parent ids generated from backend.
-          const replacedItems: Model[] = await syncable.replaceParentIds(
-            this.createdRecordsPostPushedWithNewBackendIDsPerTable[parentTableName],
-            'synced'
-          );
-
-          // Ensure we have a place for this table's changes
-          const tableChanges = this.pushedParentChanges?.[syncable.tableName] ?? {
-            created: [],
-            updated: [],
-            deleted: [],
-          };
-
-          // console.log('table changes', tableChanges);
-
-          // Declaration of function to add the replaced items to the Table changes object
-          const updateParentIdFor = (arr: any[] = []) =>
-            arr.map((record: any) => {
-              const match = replacedItems.find((r: any) => {
-                const rid = typeof r.id === 'string' ? r.id : r._raw?.id;
-                return rid === record.id;
-              });
-
-              if (!match) return record;
-
-              // Try to obtain the new parent id from the Model's raw or properties
-              const newParentId =
-                match._raw?.parent_id ??
-                match._raw?.parentId ??
-                (match as any).parent_id ??
-                (match as any).parentId;
-
-              if (newParentId == null) return record;
-
-              return { ...record, parent_id: newParentId };
-            });
-
-          this.pushedParentChanges[syncable.tableName] = {
-            ...tableChanges,
-            created: updateParentIdFor(tableChanges.created),
-            updated: updateParentIdFor(tableChanges.updated),
-          };
-
-          // console.log(this.pushedParentChanges);
-
-          await syncable.pushChanges({
-            changes: this.pushedParentChanges,
-            lastPulledAt: this.markedTimestamp,
-          });
-
-          this.pushedParentChanges = null;
+          if (!syncable.fetchChildren) continue;
+          const records = await syncable.fetchChildren(String(issue.id));
+          if (records === null) {
+            failed = true;
+            continue;
+          }
+          const table = tableOf(syncable.tableName);
+          table.updated.push(...records);
+          table.deleted.push(...(await this.staleChildren(database, syncable.tableName, String(issue.id), records)));
         }
       }
-    } catch (error) {
-      this.isSyncFinished = true;
-      console.error('Error pushing updated sub items with parent ids', error);
     }
 
-    // If New Pulled Parent Changes Available - Synchronize the rest of the children properties -
-    if (this.pulledParentsChanges || this.firstSync) {
+    if (failed && !lastPulledAt) {
+      // First synchronisation incomplete: everything is asked again next time
+      throw new Error('First reception incomplete');
+    }
+    // Something could not be read: the date of the last reception does not move, it is asked again
+    return { changes: changes as SyncDatabaseChangeSet, timestamp: failed ? lastPulledAt : startedAt };
+  }
+
+  /** Local issues with a phone id whose tracking code came back from the server. */
+  private async dropLocalCopies(database: Database, issues: any[], table: TableChanges) {
+    const serverIdByCode = new Map<string, string>();
+    issues.forEach((issue) => {
+      if (issue.tracking_code) serverIdByCode.set(String(issue.tracking_code), String(issue.id));
+    });
+    if (serverIdByCode.size === 0) return;
+    const copies = await database
+      .get(TABLE_NAMES.issue)
+      .query(Q.where('tracking_code', Q.oneOf(Array.from(serverIdByCode.keys()))))
+      .fetch();
+    for (const copy of copies) {
+      const serverId = serverIdByCode.get(String((copy._raw as any).tracking_code));
+      if (!serverId || copy.id === serverId || isServerId(copy.id)) continue;
+      table.deleted.push(copy.id);
+      // Its steps and files go to the server issue (those not sent yet are sent with it)
+      await database.write(async () => {
+        await database.batch(...(await this.prepareParentChange(database, copy.id, serverId)));
+      });
+    }
+  }
+
+  /**
+   * Local steps or files of an issue to remove once its full list was read from the server: copies
+   * under a phone id of records already sent, records deleted on the server, and steps not sent
+   * yet that the server already has (same step identifier).
+   */
+  private async staleChildren(database: Database, tableName: string, parentId: string, records: any[]) {
+    const serverIds = new Set(records.map((record) => String(record.id)));
+    const clientIds = new Set(records.map((record) => record.client_id).filter(Boolean));
+    const local = await database.get(tableName).query(Q.where('parent_id', parentId)).fetch();
+    const stale: string[] = [];
+    for (const record of local) {
+      const raw: any = record._raw;
+      if (serverIds.has(record.id)) continue;
+      const sentCopy = raw._status === 'synced';
+      const alreadyThere = raw._status === 'created' && raw.client_id && clientIds.has(raw.client_id);
+      if (sentCopy || alreadyThere) stale.push(record.id);
+    }
+    return stale;
+  }
+
+  // --- 2. Sending ----------------------------------------------------------------------------
+
+  private async push(
+    changes: Record<string, TableChanges>,
+    serverIds: ServerId[],
+    toRestore: string[],
+    refusals: SyncRefusal[]
+  ) {
+    const rejectedIds: Record<string, string[]> = {};
+    const keep = (table: string, id: string) => {
+      if (!rejectedIds[table]) rejectedIds[table] = [];
+      rejectedIds[table].push(id);
+    };
+    const issueServerIds = new Map<string, string>();
+
+    const issueTarget = this.syncables.find((syncable) => syncable.tableName === TABLE_NAMES.issue && syncable.pushCreate);
+    const issues = changes[TABLE_NAMES.issue];
+    if (issues && issueTarget) {
+      for (const raw of issues.created) {
+        try {
+          const serverId = await issueTarget.pushCreate(raw);
+          issueServerIds.set(raw.id, serverId);
+          serverIds.push({ table: TABLE_NAMES.issue, localId: raw.id, serverId });
+        } catch (error) {
+          keep(TABLE_NAMES.issue, raw.id);
+          if (isRefusedByServer(error)) {
+            refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'created', message: refusalMessage(error), trackingCode: raw.tracking_code });
+          }
+        }
+      }
+      for (const raw of issues.updated) {
+        if (!isServerId(raw.id)) {
+          keep(TABLE_NAMES.issue, raw.id);
+          continue;
+        }
+        try {
+          await issueTarget.pushUpdate(raw);
+        } catch (error) {
+          if (isRefusedByServer(error)) {
+            // Refused for good (issue closed, no right...): the server version comes back
+            toRestore.push(raw.id);
+            refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'update', message: refusalMessage(error), trackingCode: raw.tracking_code });
+          } else {
+            keep(TABLE_NAMES.issue, raw.id);
+          }
+        }
+      }
+      // Issues are never deleted on the phone: nothing to send for deletions
+    }
+
+    for (const syncable of this.childSyncables) {
+      const table = changes[syncable.tableName];
+      if (!table || !syncable.pushCreate) continue;
+      for (const raw of table.created) {
+        const parentId = issueServerIds.get(String(raw.parent_id)) ?? String(raw.parent_id);
+        if (!isServerId(parentId)) {
+          // Its issue is not on the server yet: sent with it at a next synchronisation
+          keep(syncable.tableName, raw.id);
+          continue;
+        }
+        try {
+          const serverId = await syncable.pushCreate(raw, { parent_id: parentId });
+          serverIds.push({ table: syncable.tableName, localId: raw.id, serverId, parentId });
+        } catch (error) {
+          keep(syncable.tableName, raw.id);
+          if (isRefusedByServer(error)) {
+            refusals.push({ table: syncable.tableName, id: raw.id, kind: 'created', message: refusalMessage(error) });
+          }
+        }
+      }
+      // Steps and files are not changed on the server once sent: nothing to send for updates
+    }
+
+    return { experimentalRejectedIds: rejectedIds };
+  }
+
+  // --- 3. Server ids on the phone ------------------------------------------------------------
+
+  private async applyServerIds(database: Database, serverIds: ServerId[]) {
+    for (const item of serverIds) {
+      await database.write(async () => {
+        const collection = database.get(item.table);
+        const operations: Model[] = [];
+        const local = await findOrNull(collection, item.localId);
+        if (local) {
+          const existing = await findOrNull(collection, item.serverId);
+          if (!existing) {
+            const raw: any = { ...local._raw, id: item.serverId };
+            if (item.parentId) raw.parent_id = item.parentId;
+            // Changed again on the phone during the synchronisation: still to send (as a change)
+            if (raw._status === 'created') raw._status = 'updated';
+            operations.push(collection.prepareCreateFromDirtyRaw(raw));
+          }
+          operations.push(local.prepareDestroyPermanently());
+        }
+        if (item.table === TABLE_NAMES.issue) {
+          operations.push(...(await this.prepareParentChange(database, item.localId, item.serverId)));
+        }
+        if (operations.length) await database.batch(...operations);
+      });
+    }
+  }
+
+  /** Steps and files of an issue moved to another id of the same issue (their status is kept). */
+  private async prepareParentChange(database: Database, fromId: string, toId: string): Promise<Model[]> {
+    const operations: Model[] = [];
+    for (const tableName of CHILD_TABLES) {
+      const children = await database.get(tableName).query(Q.where('parent_id', fromId)).fetch();
+      children.forEach((child) =>
+        operations.push(
+          child.prepareUpdate((record) => {
+            (record._raw as any).parent_id = toId;
+          })
+        )
+      );
+    }
+    return operations;
+  }
+
+  /** Issues whose change was refused for good: the server version replaces the local one. */
+  private async restoreFromServer(database: Database, ids: string[]) {
+    const issueTarget = this.syncables.find((syncable) => syncable.tableName === TABLE_NAMES.issue && syncable.fetchOne);
+    if (!issueTarget) return;
+    for (const id of ids) {
       try {
-        await synchronize({
-          database: databaseServiceInstance.database,
-          pullChanges: async ({ lastPulledAt, schemaVersion, migration }) => {
-            let changes = {};
-            console.log('🍉 Pull child elements intent...');
-
-            for (const syncable of this.childSyncables) {
-              let allParents: {
-                created: any[];
-                updated: any[];
-                deleted: string[];
-              };
-              if (this.firstSync) {
-                const _allParents = await getAllParents(syncable.tableName);
-                allParents = { created: [], updated: _allParents, deleted: [] };
-              }
-              // Pull Child Changes
-
-              const syncableChanges = await syncable.pullChanges({
-                tableName: syncable.tableName,
-                lastPulledAt: this.firstSync ? null : lastPulledAt,
-                forceFetchAllPages: true,
-                parentChanges:
-                  allParents ?? this.pulledParentsChanges[getParentTableName(syncable.tableName)],
-              });
-              changes = { ...syncableChanges.changes, ...changes };
-
-              // Empty old IDs array at 'tableName' key
-              this.createdRecordsPostPushedWithNewBackendIDsPerTable[syncable.tableName] = [];
-            }
-            // Reset parent changes
-            this.pulledParentsChanges = null;
-            const hasData = Object.values(changes ?? {}).some((table) =>
-              Object.values(table ?? {}).some(
-                (arr: unknown) => Array.isArray(arr) && (arr as unknown[]).length > 0
-              )
+        const serverVersion = await issueTarget.fetchOne(id);
+        if (!serverVersion) continue;
+        await database.write(async () => {
+          const collection = database.get(TABLE_NAMES.issue);
+          const local = await findOrNull(collection, id);
+          const raw: any = sanitizedRaw({ ...serverVersion, id, _status: 'synced', _changed: '' }, collection.schema);
+          if (local) {
+            await database.batch(
+              local.prepareUpdate((record) => {
+                Object.assign(record._raw, raw);
+              })
             );
-            // Keep using old timestamp.
-            if (!hasData)
-              return Promise.reject(
-                'No children elements at changes object available or network error'
-              );
-            // Otherwise, set a new one.
-            return { changes, timestamp: this.markedTimestamp };
-          },
-
-          // To be used with delete attachments, for example
-          pushChanges: async ({ changes, lastPulledAt }) => {
-            // console.log('Pushing Child Syncables: ', JSON.stringify(changes, null, 2));
-            console.log(`🍉 Pushing with lastPulledAt = ${lastPulledAt}`);
-
-            for (const syncable of this.childSyncables) {
-              await syncable.pushChanges({ changes, lastPulledAt });
-            }
-
-            console.log(`🍉 Changes pushed successfully.`);
-          },
-          sendCreatedAsUpdated: true,
+          } else {
+            await database.batch(collection.prepareCreateFromDirtyRaw(raw));
+          }
         });
       } catch (error) {
-        this.isSyncFinished = true;
-        console.log('SyncAll() child elements error: ', error);
+        console.log('Issue not restored from the server', id, error?.message ?? error);
       }
-
-      // if error on first sync - handle
-      this.isSyncFinished = true;
-      this.firstSync = false;
     }
+  }
+
+  private keepRefusals(refusals: SyncRefusal[]) {
+    const previous = this.refusals;
+    // Pending records refused again stay listed; restored changes are reported once
+    this.refusals = new Map(
+      refusals.filter((refusal) => refusal.kind === 'created').map((refusal) => [`${refusal.table}:${refusal.id}`, refusal])
+    );
+    const fresh = refusals.filter((refusal) => refusal.kind === 'update' || !previous.has(`${refusal.table}:${refusal.id}`));
+    if (fresh.length === 0) return;
+    this.refusalListeners.forEach((listener) => {
+      try {
+        listener(fresh);
+      } catch (error) {
+        console.log('Refusal listener error', error);
+      }
+    });
+  }
+}
+
+async function findOrNull(collection: any, id: string): Promise<Model | null> {
+  try {
+    return await collection.find(id);
+  } catch (error) {
+    return null;
   }
 }
 
 export const syncServiceInstance = new SyncService();
-
-function getParentTableName(childTableName: string): string {
-  switch (childTableName) {
-    case TABLE_NAMES.issueAttachment:
-      return TABLE_NAMES.issue;
-    case TABLE_NAMES.issueComment:
-      return TABLE_NAMES.issue;
-  }
-}
-
-async function getAllParents(childTableName: string): Promise<any[]> {
-  let reportedIssuesList: Issue[];
-  let assignedIssuesList: Issue[];
-  let uniqueList: any[] | PromiseLike<any[]>;
-  switch (childTableName) {
-    case TABLE_NAMES.issueAttachment:
-      reportedIssuesList = await fetchIssueList('reporter', true);
-      assignedIssuesList = await fetchIssueList('assignee', true);
-      uniqueList = removeDuplicates(reportedIssuesList, assignedIssuesList);
-      return uniqueList;
-    case TABLE_NAMES.issueComment:
-      reportedIssuesList = await fetchIssueList('reporter', true);
-      assignedIssuesList = await fetchIssueList('assignee', true);
-      uniqueList = removeDuplicates(reportedIssuesList, assignedIssuesList);
-      return uniqueList;
-  }
-}

@@ -89,7 +89,6 @@ export async function updateIssue(issue: Issue): Promise<Issue | null> {
 }
 
 export const reporterIssueListSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) => issueService.pushChanges({ changes, lastPulledAt }),
   pullChanges: ({ tableName, lastPulledAt }) =>
     issueService.pullChanges({
       tableName,
@@ -97,11 +96,13 @@ export const reporterIssueListSyncable: Syncable = {
       endPointType: 'reporter',
       forceFetchAllPages: true,
     }),
+  pushCreate: (raw, overrides) => issueService.pushCreate(raw, overrides),
+  pushUpdate: (raw) => issueService.pushUpdate(raw),
+  fetchOne: (id) => issueService.fetchOne(id),
   tableName: TABLE_NAMES.issue,
 };
 
 export const assigneeIssueListSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) => new Promise((res, reject) => res()),
   pullChanges: ({ tableName, lastPulledAt }) =>
     issueService.pullChanges({
       tableName,
