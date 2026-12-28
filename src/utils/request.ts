@@ -17,6 +17,12 @@ export const client = axios.create({ baseURL: config.API_AUTH_BASE_URL, timeout:
 // Activity log (test versions): each request with its answer or why there was none
 client.interceptors.request.use((options: any) => {
   options.metadata = { startedAt: Date.now() };
+  // Always the answer of the server: the HTTP cache of the phone (OkHttp) served old lists and
+  // histories in a few milliseconds without asking it (new issues and steps missing, even after
+  // a new login)
+  options.headers = options.headers ?? {};
+  options.headers['Cache-Control'] = 'no-cache';
+  options.headers['Pragma'] = 'no-cache';
   return options;
 });
 function requestDetails(options: any) {

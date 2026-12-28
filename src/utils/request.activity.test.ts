@@ -57,4 +57,16 @@ describe('requests in the activity log', () => {
       'GET /issues/reporter/ NO ANSWER',
     ]);
   });
+
+  it('asks the server every time, never the HTTP cache of the phone', async () => {
+    let sent: any = null;
+    answer((options) => {
+      sent = options;
+      return { data: {}, status: 200, statusText: 'OK', headers: {}, config: options };
+    });
+    await request({ url: '/issues/assignee/', method: 'GET' });
+    const headers = typeof sent.headers?.toJSON === 'function' ? sent.headers.toJSON() : sent.headers;
+    expect(headers['Cache-Control']).toBe('no-cache');
+    expect(headers['Pragma']).toBe('no-cache');
+  });
 });
