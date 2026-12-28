@@ -45,7 +45,8 @@ export function useIssueAttachments(parentId?: string) {
   const reloadAttachments = async () => {
     if (!parentId) return;
     const attachmentList = await IssueAttachmentService.fetchIssueAttachmentList(parentId);
-    setIssueAttachmentsList(attachmentList);
+    // Offline or error: the files shown stay
+    if (Array.isArray(attachmentList)) setIssueAttachmentsList(attachmentList);
   };
 
   return { issueAttachmentsList, loading, createAttachment, refetchAttachment, reloadAttachments };

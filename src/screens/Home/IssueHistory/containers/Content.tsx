@@ -149,6 +149,12 @@ function Content({ issue }) {
     }, 400);
   }, [issue.id]);
 
+  // Automatic reload: in place, without moving the list nor touching the global state
+  const reloadQuietly = useCallback(() => {
+    refreshComments();
+    reloadAttachments();
+  }, [issue.id]);
+
   // Up to date each time the tab is shown (after an action on the "Actions" tab) and after each
   // synchronisation (steps sent, assignment or escalation made by the server)
   const firstFocus = useRef(true);
@@ -158,10 +164,10 @@ function Content({ issue }) {
         firstFocus.current = false;
         return;
       }
-      handleReloadComments();
-    }, [handleReloadComments])
+      reloadQuietly();
+    }, [reloadQuietly])
   );
-  useEffect(() => syncServiceInstance.onSyncFinished(() => handleReloadComments()), [handleReloadComments]);
+  useEffect(() => syncServiceInstance.onSyncFinished(() => reloadQuietly()), [reloadQuietly]);
 
   //Modal, Messages List and Comment Input
   return (

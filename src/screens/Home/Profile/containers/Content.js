@@ -15,7 +15,7 @@ import {
   isCommittee,
   isFacilitator,
 } from '../../../../utils/account';
-import { appVersion } from '../../../../utils/appVersion';
+import { displayVersion } from '../../../../utils/appVersion';
 import { colors } from '../../../../utils/colors';
 import ProfileItem from '../components/ProfileItem';
 import SmallCard from '../components/SmallCard';
@@ -127,7 +127,7 @@ function Content({ issues, session, profile, department, statuses }) {
         </Button>
       </View>
       {/* App and local database versions, for support */}
-      <Text style={{ textAlign: 'center', color: colors.secondary, fontSize: 12, marginBottom: 16 }}>{appVersion}</Text>
+      <Text style={{ textAlign: 'center', color: colors.secondary, fontSize: 12, marginBottom: 16 }}>{displayVersion()}</Text>
     </View>
   );
 }

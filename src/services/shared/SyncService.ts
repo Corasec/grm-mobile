@@ -44,41 +44,74 @@ export class SyncService {
 
   private syncListeners = new Set<() => void>();
 
-  /** Called after each synchronisation attempt (done or not), e.g. to refresh the reminders. */
+  private running: Promise<void> | null = null;
+  private lastSyncAt = 0;
+
+  /**
+   * Called after each synchronisation that ran (not when it was skipped because another one was
+   * running): the screens reload then, never in a loop on skipped attempts.
+   */
   onSyncFinished(listener: () => void): () => void {
     this.syncListeners.add(listener);
     return () => this.syncListeners.delete(listener);
   }
 
-  async syncAll(): Promise<void> {
-    try {
-      await this.runSync();
-    } finally {
-      this.syncListeners.forEach((listener) => {
-        try {
-          listener();
-        } catch (error) {
-          console.log('Sync listener error', error);
+  /** One synchronisation at a time: a call made while one runs waits for that one. */
+  syncAll(): Promise<void> {
+    if (this.running) return this.running;
+    this.running = (async () => {
+      let ran = false;
+      try {
+        ran = await this.runSync();
+      } finally {
+        this.running = null;
+        if (ran) {
+          this.lastSyncAt = Date.now();
+          this.syncListeners.forEach((listener) => {
+            try {
+              listener();
+            } catch (error) {
+              console.log('Sync listener error', error);
+            }
+          });
         }
-      });
-    }
+      }
+    })();
+    return this.running;
   }
 
-  private async runSync(): Promise<void> {
+  /** Automatic triggers (back to the app): nothing when a synchronisation ran less than minAgeMs ago. */
+  syncIfOlderThan(minAgeMs: number): Promise<void> {
+    if (Date.now() - this.lastSyncAt < minAgeMs) return Promise.resolve();
+    return this.syncAll();
+  }
+
+  /** Returns whether a synchronisation ran. */
+  private async runSync(): Promise<boolean> {
     console.log('SYNCING ALL');
     if (!databaseServiceInstance.database) {
       throw new Error('Database not initialized. Call initDB() first.');
     }
 
     if (!this.isSyncFinished) {
-      return;
+      return false;
     }
 
     if (watermelonController.isManuallyUpdating) {
-      return;
+      return false;
     }
 
     this.isSyncFinished = false;
+    try {
+      await this.runSyncSteps();
+    } finally {
+      // Whatever happened, the next synchronisation can run
+      this.isSyncFinished = true;
+    }
+    return true;
+  }
+
+  private async runSyncSteps(): Promise<void> {
 
     // Synchronize Parent Elements
     try {
@@ -161,9 +194,13 @@ export class SyncService {
           );
           if (!hasData) {
             this.pulledParentsChanges = null;
-            return Promise.reject(
-              'No parent elements at changes object available or network error'
-            );
+            // First synchronisation: nothing received means a network problem, try again later
+            if (!lastPulledAt) {
+              return Promise.reject('No parent elements at changes object available or network error');
+            }
+            // Nothing new on the server: still go on, so that what waits on the phone (issues,
+            // steps) is sent. The date of the last reception stays the same (nothing is missed).
+            return { changes: {}, timestamp: lastPulledAt };
           }
           console.log(`🍉 Changes pulled successfully. Timestamp: ${timestamp}`);
           return { changes: this.pulledParentsChanges, timestamp };

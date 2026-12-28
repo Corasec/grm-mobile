@@ -3,7 +3,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 import React, { useEffect } from 'react';
 import { AppState, Dimensions, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
-import { useDispatch, useSelector } from 'react-redux';
+import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import CustomLoadingSpinner from '../components/CustomLoadingSpinner/CustomLoadingSpinner';
 import TrainingBanner, { isTrainingProfile } from '../components/TrainingBanner/TrainingBanner';
 import HomeRouter from '../screens/Home';
@@ -40,7 +40,8 @@ const PrivateRoutes = () => {
   const [dbReady, setDbReady] = React.useState(!!databaseServiceInstance.database);
   const [profileLoaded, setProfileLoaded] = React.useState(false);
   const [profileError, setProfileError] = React.useState<Error | null>(null);
-  const { profile } = useSelector((state: any) => state.get('authentication').toObject());
+  // shallowEqual: re-rendered only when the session changes, not on every change of the app state
+  const { profile } = useSelector((state: any) => state.get('authentication').toObject(), shallowEqual);
   const navigation = useNavigation<any>();
 
   // "To handle" list and phone notifications: recomputed after each synchronisation and at start;
@@ -173,7 +174,7 @@ const PrivateRoutes = () => {
     let lastState = AppState.currentState;
     const subscription = AppState.addEventListener('change', (state) => {
       if (lastState.match(/inactive|background/) && state === 'active') {
-        syncServiceInstance.syncAll().catch(() => undefined);
+        syncServiceInstance.syncIfOlderThan(60 * 1000).catch(() => undefined);
       }
       lastState = state;
     });

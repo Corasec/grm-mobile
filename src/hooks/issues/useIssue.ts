@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as IssueService from '../../services/issues/IssueService';
 import type { Issue } from '../../models/issues/Issue';
 import { useDatabase } from '@nozbe/watermelondb/react';
@@ -83,6 +83,7 @@ export function useIssue(fetchIssues: boolean = true)  {
 
   useEffect(() => {
     if (!fetchIssues) return;
+    let reloadTimer: ReturnType<typeof setTimeout> | null = null;
     const issuesCollection = database.get(TABLE_NAMES.issue);
 
     const subscription = issuesCollection
@@ -93,14 +94,17 @@ export function useIssue(fetchIssues: boolean = true)  {
           for (const item of data) {
             const changed = item?._raw?._changed;
             if (typeof changed === 'string' && changed.trim() !== '') {
-              refetch();
-              break; // Only refetch once per change event
+              // Reload in place, grouped: the lists stay on screen (no spinner, the tab chosen stays)
+              if (reloadTimer) clearTimeout(reloadTimer);
+              reloadTimer = setTimeout(() => reloadListsRef.current?.(), 1500);
+              break; // Only once per change event
             }
           }
         }
       });
 
     return () => {
+      if (reloadTimer) clearTimeout(reloadTimer);
       subscription.unsubscribe();
     };
   }, [database]);
@@ -142,29 +146,33 @@ export function useIssue(fetchIssues: boolean = true)  {
     return mergeUnsentReportedIssues(own, await IssueService.fetchUnsentLocalIssues(), session.user_id);
   };
 
-  // After each synchronisation (issue sent, assigned, status changed): lists reloaded in place
+  // Lists reloaded in place (they stay on screen meanwhile): after each synchronisation and after
+  // a change saved on the phone
+  const mountedRef = useRef(true);
+  useEffect(() => () => {
+    mountedRef.current = false;
+  }, []);
+  const reloadLists = async () => {
+    try {
+      const [assigned, reported] = await Promise.all([loadAssigneeList(searchTerm), loadReporterList(searchTerm)]);
+      if (!mountedRef.current) return;
+      // First pages again: the following ones can be loaded anew
+      setEndOfReportedListReached(false);
+      setEndOfAssigneeListReached(false);
+      setEndOfResolvedListReached(false);
+      setAssigneeIssueList(assigned);
+      setReporterIssueList(reported);
+    } catch (error) {
+      console.error('Error refreshing the issue lists', error);
+    }
+  };
+  const reloadListsRef = useRef(reloadLists);
+  reloadListsRef.current = reloadLists;
+
   useEffect(() => {
     if (!fetchIssues) return;
-    let active = true;
-    const stop = syncServiceInstance.onSyncFinished(async () => {
-      try {
-        const [assigned, reported] = await Promise.all([loadAssigneeList(searchTerm), loadReporterList(searchTerm)]);
-        if (!active) return;
-        // First pages again: the following ones can be loaded anew
-        setEndOfReportedListReached(false);
-        setEndOfAssigneeListReached(false);
-        setEndOfResolvedListReached(false);
-        setAssigneeIssueList(assigned);
-        setReporterIssueList(reported);
-      } catch (error) {
-        console.error('Error refreshing the issue lists after sync', error);
-      }
-    });
-    return () => {
-      active = false;
-      stop();
-    };
-  }, [fetchIssues, searchTerm]);
+    return syncServiceInstance.onSyncFinished(() => reloadListsRef.current());
+  }, [fetchIssues]);
 
   const fetchAssigneeIssueList = async (searchTerm: string | null = null) => {
     setLoading(true);

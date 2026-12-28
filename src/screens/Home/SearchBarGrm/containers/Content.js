@@ -25,7 +25,7 @@ function Content() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clicked]);
 
-  if (loading) return <ActivityIndicator style={[{ marginTop: 10 }]} />;
+  if (loading && (!assigneeIssueList || !reporterIssueList)) return <ActivityIndicator style={[{ marginTop: 10 }]} />;
 
   return (
     <>

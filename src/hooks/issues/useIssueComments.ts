@@ -19,11 +19,22 @@ export function useIssueComments(parentId: string, disabledList = false) {
     fetchIssueCommentsPage(0);
   }, [parentId]);
 
-  const refreshComments = () => {
-    setIssueCommentsList([]);
+  // Reload in place: the entries stay on screen until the new ones arrive (offline or error: kept)
+  const refreshComments = async () => {
+    const comments = await IssueCommentService.fetchIssueCommentList(parentId, 0, PAGE_SIZE);
+    if (!Array.isArray(comments)) return;
+    const seen = new Set<string>();
+    const fresh = comments
+      .filter((c: any) => {
+        const key = String(c?.id ?? c?.created_date ?? JSON.stringify(c));
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a: any, b: any) => new Date(b?.created_date ?? 0).getTime() - new Date(a?.created_date ?? 0).getTime());
     setPage(0);
-    setHasMore(true);
-    fetchIssueCommentsPage(0);
+    setHasMore(comments.length >= PAGE_SIZE);
+    setIssueCommentsList(fresh);
   }
 
   const fetchIssueCommentsPage = async (pageToLoad: number) => {

@@ -9,7 +9,7 @@
  * The insets are read from the context, not with useSafeAreaInsets(), which throws when no
  * SafeAreaProvider is above: the banner must never take the app down for a real account.
  */
-import React, { useContext } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { i18n } from '../../translations/i18n';
@@ -21,15 +21,23 @@ export function isTrainingProfile(profile: any): boolean {
 }
 
 export default function TrainingBanner({ active, children }: { active: boolean; children: React.ReactNode }) {
-  const insets = useContext(SafeAreaInsetsContext) ?? NO_INSETS;
-  if (!active) return <>{children}</>;
+  const context = useContext(SafeAreaInsetsContext);
+  const insets = context ?? NO_INSETS;
+  // Same value as long as the insets do not change: the screens are not re-rendered for nothing
+  const value = useMemo(
+    () => (active ? { ...insets, top: 0 } : context),
+    [active, context, insets.top, insets.bottom, insets.left, insets.right]
+  );
+  // Same tree with or without the banner: the screens below are never mounted again
   return (
     <View style={styles.container}>
-      <View style={[styles.banner, { paddingTop: insets.top + 4 }]} testID="training-banner">
-        <Text style={styles.title}>{i18n.t('training_banner_title')}</Text>
-        <Text style={styles.text}>{i18n.t('training_banner_text')}</Text>
-      </View>
-      <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>{children}</SafeAreaInsetsContext.Provider>
+      {active && (
+        <View style={[styles.banner, { paddingTop: insets.top + 4 }]} testID="training-banner">
+          <Text style={styles.title}>{i18n.t('training_banner_title')}</Text>
+          <Text style={styles.text}>{i18n.t('training_banner_text')}</Text>
+        </View>
+      )}
+      <SafeAreaInsetsContext.Provider value={value}>{children}</SafeAreaInsetsContext.Provider>
     </View>
   );
 }

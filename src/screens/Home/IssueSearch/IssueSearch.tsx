@@ -8,7 +8,8 @@ function IssueSearch() {
    const issueControls = useIssue();
    const { assigneeIssueList, reporterIssueList, loading } = issueControls;
 
-   if (loading) return <ActivityIndicator style={[{ marginTop: 10 }]}/>;
+   // Spinner only before the first load: a reload keeps the lists (and the tab chosen) on screen
+   if (loading && (!assigneeIssueList || !reporterIssueList)) return <ActivityIndicator style={[{ marginTop: 10 }]}/>;
 
   return (
     <>
