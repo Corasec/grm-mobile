@@ -88,7 +88,8 @@ const request = ({ ...options }) => {
       // `error.request` is an instance of XMLHttpRequest in the browser and an instance of
       // http.ClientRequest in node.js
       // console.log('The request was made but no response was received - Error: ', error.request);
-      return Promise.reject({ message: JSON.stringify(error.request) });
+      // No answer (network, server not reached, time limit): a short reason, not the whole request
+      return Promise.reject({ message: error.message || 'Network Error', code: error.code ?? null });
     } else {
       // Something happened in setting up the request that triggered an Error
       console.log('Error', error.message);
