@@ -3,7 +3,15 @@ import config from "../../config";
 import { appVersion } from "./appVersion";
 import { isAppVersionObsolete, isSessionRejected, notifySessionRejected } from "./session";
 
-export const client = axios.create({ baseURL: config.API_AUTH_BASE_URL });
+/**
+ * A request without answer must end: with no limit, a connection stalled by a weak network kept
+ * the synchronisation waiting for good (nothing sent, lists late), even after a new login.
+ */
+export const REQUEST_TIMEOUT_MS = 30 * 1000;
+/** Files (photos, recordings) on a slow network. */
+export const UPLOAD_TIMEOUT_MS = 2 * 60 * 1000;
+
+export const client = axios.create({ baseURL: config.API_AUTH_BASE_URL, timeout: REQUEST_TIMEOUT_MS });
 
 const request = ({ ...options }) => {
   client.defaults.headers.common["App-Version"] = appVersion;

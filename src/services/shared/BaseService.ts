@@ -23,6 +23,22 @@ export type EndOfList = {
   detail: string;
 };
 
+/**
+ * A change could not be sent at once although the phone is online (server not reached, answer
+ * lost): send it with a synchronisation a few seconds later instead of the next round.
+ */
+const KEPT_SYNC_DELAY_MS = 5 * 1000;
+let keptTimer: ReturnType<typeof setTimeout> | null = null;
+export function keptForSync() {
+  if (keptTimer) clearTimeout(keptTimer);
+  keptTimer = setTimeout(() => {
+    keptTimer = null;
+    // Imported here: the synchronisation service itself uses this module
+    const { syncServiceInstance } = require('./SyncService');
+    syncServiceInstance?.syncAll?.().catch?.(() => undefined);
+  }, KEPT_SYNC_DELAY_MS);
+}
+
 export class BaseService<T> {
   forcePaginateFromLocalNoAccessToBackendList = false;
   constructor(
@@ -76,7 +92,9 @@ export class BaseService<T> {
           }
         }
       }
-      return await this.localRepository.upsert(item);
+      const kept = await this.localRepository.upsert(item);
+      if (state.isConnected) keptForSync();
+      return kept;
     } catch (err) {
       console.warn('[BaseService] Upsert failed. Reason: ', err);
       return null;

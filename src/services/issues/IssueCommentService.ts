@@ -9,6 +9,8 @@ import type {
   Syncable
 } from '../shared/types';
 import { LocalGetAllEventInfo } from '../../repositories/shared/BaseLocalRepository';
+import { Q } from '@nozbe/watermelondb';
+import { databaseServiceInstance } from '../../utils/storageManager';
 
 const localRepository = new IssueCommentLocalRepository();
 const remoteRepository = new IssueCommentRemoteRepository();
@@ -21,7 +23,7 @@ export async function fetchIssueCommentList(
   limit: number | null = null
 ): Promise<IssueComment[] | null> {
   try {
-    return await issueCommentService.getAll(
+    const list = await issueCommentService.getAll(
       parentId,
       null,
       null,
@@ -30,9 +32,42 @@ export async function fetchIssueCommentList(
       null,
       null
     );
+    // First page: the steps saved on the phone and not sent yet are shown too (the server list
+    // only has them once sent)
+    if (page || !Array.isArray(list)) return list;
+    return mergeUnsentSteps(list, await fetchUnsentSteps(parentId));
   } catch (error) {
     console.error('Error syncing issues comment:', error);
   }
+}
+
+/** Steps of an issue saved on the phone and not sent yet (WatermelonDB status "created"). */
+export async function fetchUnsentSteps(parentId: string): Promise<IssueComment[]> {
+  try {
+    const database = databaseServiceInstance.database;
+    if (!database || !parentId) return [];
+    const rows = await database
+      .get(TABLE_NAMES.issueComment)
+      .query(Q.where('parent_id', String(parentId)), Q.where('_status', 'created'))
+      .fetch();
+    return rows.map((row: any) => localRepository.fromLocalToRemote(row._raw ?? row));
+  } catch (error) {
+    return [];
+  }
+}
+
+/** Server list + unsent steps not in it (same id or same client id), marked pending upload. */
+export function mergeUnsentSteps(list: any[], unsent: any[]): any[] {
+  if (!unsent || unsent.length === 0) return list;
+  const ids = new Set(list.map((c) => String(c?.id)));
+  const clientIds = new Set(list.map((c) => c?.client_id).filter(Boolean));
+  const extra = unsent
+    .filter((c) => !ids.has(String(c?.id)) && !(c?.client_id && clientIds.has(c.client_id)))
+    .map((c) => ({ ...c, pending_upload: true }));
+  if (extra.length === 0) return list;
+  return [...extra, ...list].sort(
+    (a, b) => new Date(b?.created_date ?? 0).getTime() - new Date(a?.created_date ?? 0).getTime()
+  );
 }
 
 // export async function fetchMoreIssueCommentList(

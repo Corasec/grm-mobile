@@ -387,4 +387,22 @@ describe('synchronisation of a phone working offline', () => {
     await sync.syncAll();
     expect(await rows(ISSUE)).toHaveLength(1);
   });
+
+  it('first reception not complete: what the phone holds is sent all the same, everything asked again', async () => {
+    const server = new FakeServer();
+    const issueId = server.addIssue({ tracking_code: 'OLD', title: 'Ancienne' });
+    server.addComment(issueId, { comment: 'Étape serveur', client_id: 's1' });
+    const sync = server.service();
+    const pull = jest.spyOn((sync as any).syncables[0], 'pullChanges');
+    await recordOffline(ISSUE, { tracking_code: 'NEW1', title: 'Saisie hors ligne' });
+
+    server.failChildrenRead = true;
+    await sync.syncAll();
+    expect(Array.from(server.issues.values()).some((issue) => issue.tracking_code === 'NEW1')).toBe(true);
+
+    server.failChildrenRead = false;
+    await sync.syncAll();
+    expect((pull.mock.calls[1][0] as any).lastPulledAt).toBeFalsy();
+    expect((await rows(COMMENT)).map((comment) => comment.comment)).toEqual(['Étape serveur']);
+  });
 });

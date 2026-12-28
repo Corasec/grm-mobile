@@ -16,6 +16,9 @@ export const DB_VERSION = schema.version;
  * ahead of the server, or a change saved on the server during the previous reception, is not
  * missed. Receiving a record twice is harmless.
  */
+/** Date of last reception kept when the first one was not complete: everything is asked again. */
+export const FIRST_RECEPTION_INCOMPLETE = 1;
+
 export const PULL_MARGIN_MS = 10 * 60 * 1000;
 
 /** Why the server did not take something from this phone (shown to the person). */
@@ -74,9 +77,27 @@ export class SyncService {
     return () => this.syncListeners.delete(listener);
   }
 
-  /** One synchronisation at a time: a call made while one runs waits for that one. */
+  /** Asked while one was running: what was saved meanwhile is sent by one more, right after. */
+  private again: Promise<void> | null = null;
+
+  /**
+   * One synchronisation at a time. A call made while one runs gets one more synchronisation right
+   * after it (one only, whatever the number of calls): a change saved during a synchronisation
+   * is not sent by it and would otherwise wait for the next round.
+   */
   syncAll(): Promise<void> {
-    if (this.running) return this.running;
+    if (this.running) {
+      if (!this.again) {
+        const current = this.running;
+        this.again = current
+          .catch(() => undefined)
+          .then(() => {
+            this.again = null;
+            return this.syncAll();
+          });
+      }
+      return this.again;
+    }
     this.running = (async () => {
       let ran = false;
       try {
@@ -188,7 +209,9 @@ export class SyncService {
 
   private async pull(database: Database, lastPulledAt: number | null) {
     const startedAt = Date.now();
-    const since = lastPulledAt ? Math.max(0, lastPulledAt - PULL_MARGIN_MS) : null;
+    // Nothing received completely yet: everything is asked
+    const nothingYet = !lastPulledAt || lastPulledAt <= FIRST_RECEPTION_INCOMPLETE;
+    const since = nothingYet ? null : Math.max(0, (lastPulledAt as number) - PULL_MARGIN_MS);
     let failed = false;
     const changes: Record<string, TableChanges> = {};
     const tableOf = (name: string) => {
@@ -235,9 +258,11 @@ export class SyncService {
       }
     }
 
-    if (failed && !lastPulledAt) {
-      // First synchronisation incomplete: everything is asked again next time
-      throw new Error('First reception incomplete');
+    if (failed && nothingYet) {
+      // First reception incomplete: everything is asked again next time, but what was received is
+      // kept and what the phone holds is sent now (stopping here blocked every sending after a
+      // new login as long as one read failed)
+      return { changes: changes as SyncDatabaseChangeSet, timestamp: FIRST_RECEPTION_INCOMPLETE };
     }
     // Something could not be read: the date of the last reception does not move, it is asked again
     return { changes: changes as SyncDatabaseChangeSet, timestamp: failed ? lastPulledAt : startedAt };

@@ -134,6 +134,11 @@ function Content({ issue }) {
             {item.comment}
           </Text>
           <Text style={styles.dateLabel}>{moment(item.due_date).format('LLL')}</Text>
+          {item.pending_upload ? (
+            <Text testID="step-pending-upload" style={[styles.dateLabel, { color: '#b26a00' }]}>
+              {i18n.t('step_pending_upload')}
+            </Text>
+          ) : null}
           {renderStepFiles(filesOfStep(item, issueAttachmentsList))}
         </TouchableOpacity>
       </View>

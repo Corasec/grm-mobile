@@ -1,5 +1,5 @@
 import { toIsoMoment } from '../../../utils/stepFiles';
-import request, { client } from '../../../utils/request';
+import request, { client, UPLOAD_TIMEOUT_MS } from '../../../utils/request';
 import { BaseRemoteRepository } from '../../shared/BaseRemoteRepository';
 import config from '../../../../config';
 import { SortOrder } from '@nozbe/watermelondb/QueryDescription';
@@ -42,6 +42,7 @@ class IssueAttachmentRemoteRepository extends BaseRemoteRepository<IssueAttachme
         'content-type': 'multipart/form-data',
       },
       data: formData,
+      timeout: UPLOAD_TIMEOUT_MS,
     };
 
     try {

@@ -271,5 +271,6 @@
   "field_sub_component": "Igice gito",
   "field_comment": "Intambwe",
   "field_file": "Dosiye",
-  "location_details": "Ibisobanuro by’ahantu:"
+  "location_details": "Ibisobanuro by’ahantu:",
+  "step_pending_upload": "Ntiroherezwa kuri seriveri: izoherezwa ubutaha"
 }

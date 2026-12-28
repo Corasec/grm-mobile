@@ -353,5 +353,6 @@
   "field_sub_component": "Sous-composante",
   "field_comment": "Étape",
   "field_file": "Fichier",
-  "location_details": "Précisions sur le lieu :"
+  "location_details": "Précisions sur le lieu :",
+  "step_pending_upload": "Pas encore envoyée au serveur : partira à la prochaine synchronisation"
 }
