@@ -32,6 +32,14 @@ export const SEND_RETRY_DELAYS_MS = [5 * 1000, 30 * 1000, 2 * 60 * 1000, 5 * 60 
 export const REFERENCE_REFRESH_MS = 60 * 60 * 1000;
 const ISSUE_LIST_TABLES: string[] = [TABLE_NAMES.issue];
 
+/**
+ * Time given by the server ("2026-12-28T10:10:14.123456Z"): the fraction is cut to milliseconds,
+ * which every JavaScript engine reads (cut downward: at worst a change is received twice).
+ */
+export function serverTime(value: string): number {
+  return Date.parse(String(value).replace(/(\.\d{3})\d+/, '$1'));
+}
+
 /** Server time of the last answer of /issues/sync/ (same as the date of the last reception). */
 export const SYNC_CURSOR_KEY = 'issue-sync-cursor';
 export const REFERENCES_VERSION_KEY = 'issue-sync-references-version';
@@ -333,7 +341,10 @@ export class SyncService {
         const params = new URLSearchParams();
         if (since) params.append('since', since);
         if (afterId) params.append('after_id', String(afterId));
-        answer = await request({ url: '/issues/sync/', method: 'GET', params });
+        // request() gives the HTTP response: the content is in "data"
+        const response: any = await request({ url: '/issues/sync/', method: 'GET', params });
+        answer = response?.data;
+        if (!answer || !Array.isArray(answer.issues)) throw new Error('Answer of /issues/sync/ not usable');
         pages += 1;
         const children = answer?.children ?? {};
         for (const item of answer?.issues ?? []) {
@@ -392,7 +403,7 @@ export class SyncService {
       if (!referencesFailed && version) await AsyncStorage.setItem(REFERENCES_VERSION_KEY, version).catch(() => undefined);
     }
 
-    const cursor = since ? Date.parse(since) : NaN;
+    const cursor = since ? serverTime(since) : NaN;
     if (Number.isNaN(cursor) || answer?.more) {
       // Too many pages for once: what was received is kept, the rest comes next time
       logActivity('sync', 'reception continued next time', { pages, ...this.countChanges(changes) });
