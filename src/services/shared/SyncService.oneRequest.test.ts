@@ -8,7 +8,7 @@ import { Database } from '@nozbe/watermelondb';
 import { databaseServiceInstance } from '../../utils/storageManager';
 import { createMemoryDatabase } from '../../testing/memoryDatabase';
 import request from '../../utils/request';
-import { SyncService } from './SyncService';
+import { serverTime, SyncService } from './SyncService';
 import { screensReadThePhone, setScreensReadThePhone } from './readMode';
 
 const ISSUE = 'issue';
@@ -52,7 +52,8 @@ function service() {
 }
 
 function answer(fields: any) {
-  return {
+  // As request() gives it: the HTTP response, the content in "data"
+  return { status: 200, data: {
     server_time: '2026-12-28T09:00:15Z',
     more: false,
     issues: [],
@@ -61,7 +62,7 @@ function answer(fields: any) {
     references_version: 'v1',
     next: { since: '2026-12-28T09:00:00Z', after_id: 0 },
     ...fields,
-  };
+  } };
 }
 
 async function rows(table: string) {
@@ -182,5 +183,19 @@ describe('reception in one request', () => {
     await sync.syncAll();
     expect(mockRequest.mock.calls[1][0].params.toString()).toBe('');
     expect((await rows(ISSUE)).map((r) => r.id)).toEqual(['51']);
+  });
+
+  it('server time with microseconds (as Django gives it) is read', () => {
+    expect(serverTime('2026-12-28T10:10:14.123456Z')).toBe(Date.parse('2026-12-28T10:10:14.123Z'));
+    expect(serverTime('2026-12-28T10:10:14Z')).toBe(Date.parse('2026-12-28T10:10:14Z'));
+  });
+
+  it('a new issue recorded on the phone gets its assignee from the server (actions possible)', async () => {
+    await db.write(async () => {
+      await db.get(ISSUE).create((r: any) => Object.assign(r._raw, { id: '252', title: 'Nouvelle', tracking_code: 'N2', _status: 'synced' }));
+    });
+    mockRequest.mockResolvedValueOnce(answer({ issues: [{ id: 252, title: 'Nouvelle (assignée)', tracking_code: 'N2' }], issue_ids: [252] }));
+    await service().syncAll();
+    expect((await rows(ISSUE)).find((r) => r.id === '252')?.title).toBe('Nouvelle (assignée)');
   });
 });
