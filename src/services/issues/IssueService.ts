@@ -9,6 +9,7 @@ import { OfflinePaginatedListRequestControls } from '../shared/types';
 import { LocalGetAllEventInfo } from '../../repositories/shared/BaseLocalRepository';
 import { Q } from '@nozbe/watermelondb';
 import { databaseServiceInstance } from '../../utils/storageManager';
+import { pushWithStatusSteps } from './issueStatusSteps';
 
 const localRepository = new IssueLocalRepository();
 const remoteRepository = new IssueRemoteRepository();
@@ -97,11 +98,25 @@ export const reporterIssueListSyncable: Syncable = {
       forceFetchAllPages: true,
     }),
   pushCreate: (raw, overrides) => issueService.pushCreate(raw, overrides),
-  pushUpdate: (raw) => issueService.pushUpdate(raw),
+  pushUpdate: (raw) =>
+    pushWithStatusSteps(
+      raw,
+      (changed) => issueService.pushUpdate(changed),
+      (id, statusId) => remoteRepository.update(id, { status: { id: statusId } } as any),
+      localStatuses
+    ),
   fetchOne: (id) => issueService.fetchOne(id),
   toLocal: (item) => issueService.toLocal(item),
   tableName: TABLE_NAMES.issue,
 };
+
+/** Statuses kept on the phone (configuration list). */
+async function localStatuses() {
+  const database = databaseServiceInstance.database;
+  if (!database) return [];
+  const rows = await database.get(TABLE_NAMES.issueStatus).query().fetch();
+  return rows.map((row: any) => ({ ...row._raw, id: row.id }));
+}
 
 export const assigneeIssueListSyncable: Syncable = {
   pullChanges: ({ tableName, lastPulledAt }) =>
