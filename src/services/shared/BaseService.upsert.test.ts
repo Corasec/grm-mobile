@@ -1,5 +1,6 @@
 jest.mock('../../utils/storageManager', () => ({ databaseServiceInstance: { database: null } }));
 jest.mock('@react-native-community/netinfo', () => ({ fetch: jest.fn() }));
+jest.mock('./SyncService', () => ({ syncServiceInstance: { syncAll: jest.fn(async () => undefined) } }));
 
 import NetInfo from '@react-native-community/netinfo';
 import { BaseService } from './BaseService';
@@ -50,11 +51,20 @@ describe('BaseService.upsert (save online, else for the next synchronisation)', 
     expect(local.upsert).toHaveBeenCalledTimes(1);
   });
 
-  it('offline: saved on the phone only', async () => {
+  it('offline: the server is tried all the same, saved on the phone when it does not answer', async () => {
     (NetInfo.fetch as jest.Mock).mockResolvedValue({ isConnected: false });
     const { service, remote, local } = makeService();
+    remote.create.mockRejectedValueOnce({ message: 'Network Error' });
     await service.upsert({ title: 'Hors ligne' });
-    expect(remote.create).not.toHaveBeenCalled();
+    expect(remote.create).toHaveBeenCalledTimes(1);
     expect(local.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('phone wrongly saying offline: the server takes the change', async () => {
+    (NetInfo.fetch as jest.Mock).mockResolvedValue({ isConnected: false });
+    const { service, remote, local } = makeService();
+    await service.upsert({ title: 'En ligne en réalité' });
+    expect(remote.create).toHaveBeenCalledTimes(1);
+    expect(local.upsert).toHaveBeenCalledWith(expect.anything(), 412);
   });
 });

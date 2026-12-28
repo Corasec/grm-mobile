@@ -39,6 +39,19 @@ export function keptForSync() {
   }, KEPT_SYNC_DELAY_MS);
 }
 
+/**
+ * The connection state given by the phone is only a hint: it said "offline" while the server
+ * answered (the synchronisation, which does not ask it, kept working), and the screens then read
+ * the copy kept on the phone instead of the server: issues missing from the lists, old status,
+ * steps missing from the history, actions kept on the phone. The server is always tried first;
+ * the copy on the phone is used when it does not answer. A wrong hint is logged.
+ */
+function logWrongOfflineHint(state: any, what: string) {
+  if (state && state.isConnected === false) {
+    console.log(`[BaseService] Phone said offline (${state.type}), server answered: ${what}`);
+  }
+}
+
 export class BaseService<T> {
   forcePaginateFromLocalNoAccessToBackendList = false;
   constructor(
@@ -69,11 +82,12 @@ export class BaseService<T> {
     watermelonController.isManuallyUpdating = true;
     try {
       const state = await NetInfo.fetch();
-      if (state.isConnected) {
+      {
         const payload: any = this.localRepository.fromLocalToRemote(item);
         if (isServerId(payload?.id)) {
           try {
             await this.remoteRepository.update(payload.id, payload);
+            logWrongOfflineHint(state, 'update');
             const saved = await this.localRepository.upsert(item);
             await markRecordSynced(saved);
             return saved;
@@ -85,6 +99,7 @@ export class BaseService<T> {
             const created: any = await this.remoteRepository.create(payload);
             const serverId = created?.data?.id;
             if (serverId != null) {
+              logWrongOfflineHint(state, 'creation');
               return await this.localRepository.upsert(item, serverId);
             }
           } catch (error) {
@@ -93,7 +108,8 @@ export class BaseService<T> {
         }
       }
       const kept = await this.localRepository.upsert(item);
-      if (state.isConnected) keptForSync();
+      // Sent by a synchronisation a few seconds later (nothing happens when really offline)
+      keptForSync();
       return kept;
     } catch (err) {
       console.warn('[BaseService] Upsert failed. Reason: ', err);
@@ -116,7 +132,7 @@ export class BaseService<T> {
   ): Promise<T[]> {
     const state = await NetInfo.fetch();
 
-    if (state.isConnected && !forceFetchFromLocal) {
+    if (!forceFetchFromLocal) {
       try {
         const remoteResult = await this.remoteRepository.fetchAll(
           endpointType,
@@ -134,6 +150,7 @@ export class BaseService<T> {
 
         if (Array.isArray(remoteResult)) {
           this.forcePaginateFromLocalNoAccessToBackendList = false;
+          logWrongOfflineHint(state, `list ${endpointType ?? parentId ?? ''}`);
           return remoteResult;
         } else {
           this.forcePaginateFromLocalNoAccessToBackendList = true;
