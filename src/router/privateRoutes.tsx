@@ -47,11 +47,12 @@ const PrivateRoutes = () => {
   const navigation = useNavigation<any>();
 
   // "To handle" list and phone notifications: recomputed after each synchronisation and at start;
-  // cleared at logout (nothing of the account stays planned on the phone).
+  // cleared at logout (nothing of the account stays planned on the phone). The reminders are asked
+  // to the server after a complete synchronisation only, not after each sending of a save.
   useEffect(() => {
     if (!dbReady) return;
     refreshAttention();
-    const stopListening = syncServiceInstance.onSyncFinished(() => refreshAttention());
+    const stopListening = syncServiceInstance.onSyncFinished((mode) => refreshAttention(mode === 'full'));
     return stopListening;
   }, [dbReady]);
 

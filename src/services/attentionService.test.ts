@@ -145,3 +145,16 @@ it('clears everything at logout', async () => {
   expect(n.cancelAllNotifications).toHaveBeenCalled();
   expect(await AsyncStorage.getItem('attention_seen_keys')).toBeNull();
 });
+
+it('asks the reminders to the server only when told it is online, and after an offline run', async () => {
+  await refreshAttention(); // first start
+  mockedRequest.mockClear();
+  await refreshAttention(false); // after a sending only
+  expect(mockedRequest).not.toHaveBeenCalled();
+
+  const offline = refreshAttention(false);
+  const online = refreshAttention(true); // complete synchronisation meanwhile
+  await Promise.all([offline, online]);
+  expect(mockedRequest).toHaveBeenCalledTimes(1);
+  expect(mockedRequest).toHaveBeenCalledWith({ url: '/authentication/reminders/', method: 'GET' });
+});

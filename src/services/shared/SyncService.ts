@@ -90,16 +90,17 @@ export class SyncService {
     this.childSyncables = [];
   }
 
-  private syncListeners = new Set<() => void>();
+  private syncListeners = new Set<(mode: SyncMode) => void>();
 
   private running: Promise<void> | null = null;
   private lastSyncAt = 0;
 
   /**
    * Called after each synchronisation that ran (not when it was skipped because another one was
-   * running): the screens reload then, never in a loop on skipped attempts.
+   * running): the screens reload then, never in a loop on skipped attempts. The mode tells a
+   * complete synchronisation ('full') from a sending only ('send').
    */
-  onSyncFinished(listener: () => void): () => void {
+  onSyncFinished(listener: (mode: SyncMode) => void): () => void {
     this.syncListeners.add(listener);
     return () => this.syncListeners.delete(listener);
   }
@@ -152,7 +153,7 @@ export class SyncService {
           if (mode === 'full') this.lastSyncAt = Date.now();
           this.syncListeners.forEach((listener) => {
             try {
-              listener();
+              listener(mode);
             } catch (error) {
               console.log('Sync listener error', error);
             }

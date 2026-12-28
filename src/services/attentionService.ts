@@ -57,6 +57,7 @@ const EMPTY: AttentionState = {
 let state: AttentionState = EMPTY;
 const listeners = new Set<(s: AttentionState) => void>();
 let running: Promise<void> | null = null;
+let runningOnline = false;
 
 export function getAttentionState(): AttentionState {
   return state;
@@ -243,15 +244,22 @@ async function doRefresh(online: boolean) {
   }
 }
 
-/** Recompute the "to handle" list and the notifications (one run at a time). */
+/**
+ * Recompute the "to handle" list and the notifications (one run at a time). online: the reminders
+ * are asked to the server too (else the ones kept on the phone).
+ */
 export function refreshAttention(online = true): Promise<void> {
-  if (!running) {
-    running = doRefresh(online)
-      .catch((error) => console.log('refreshAttention', error))
-      .finally(() => {
-        running = null;
-      });
+  if (running) {
+    // An online run asked while an offline one runs: done right after it
+    if (online && !runningOnline) return running.then(() => refreshAttention(true));
+    return running;
   }
+  runningOnline = online;
+  running = doRefresh(online)
+    .catch((error) => console.log('refreshAttention', error))
+    .finally(() => {
+      running = null;
+    });
   return running;
 }
 

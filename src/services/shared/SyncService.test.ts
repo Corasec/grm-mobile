@@ -24,6 +24,7 @@ describe('SyncService', () => {
     finish();
     await first;
     expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith('full');
     expect(synchronize).toHaveBeenCalledTimes(1);
   });
 
