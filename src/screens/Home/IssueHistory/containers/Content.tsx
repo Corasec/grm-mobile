@@ -308,13 +308,7 @@ function Content({ issue }) {
               }}
               style={styles.floatingButton}
             >
-              <Icon
-                type="ionicon"
-                style={{ marginTop: 2 }}
-                color={colors.white}
-                size={20}
-                name={Platform.OS === 'ios' ? 'chevron-down' : 'chevron-down'}
-              />
+              <Ionicons style={{ marginTop: 2 }} color={colors.white} size={20} name="chevron-down" />
             </TouchableOpacity>
 
             {/* Added Reload Comments Button */}
