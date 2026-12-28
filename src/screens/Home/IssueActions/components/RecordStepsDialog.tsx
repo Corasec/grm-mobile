@@ -1,3 +1,4 @@
+import DismissKeyboard from '../../../../components/DismissKeyboard/DismissKeyboard';
 import React from 'react';
 import { Portal, Dialog, Paragraph, Button, TextInput } from 'react-native-paper';
 import { i18n } from '../../../../translations/i18n';
@@ -40,6 +41,7 @@ const RecordStepsDialog = ({
   return (
     <Portal>
       <Dialog visible={recordStepsDialog} onDismiss={_hideRecordStepsDialog}>
+        <DismissKeyboard>
         <Dialog.Content>
           {!recordedSteps ? (
             <Paragraph>{i18n.t('record_steps_text')}</Paragraph>
@@ -110,6 +112,7 @@ const RecordStepsDialog = ({
                 </Button> */}
           </Dialog.Actions>
         )}
+        </DismissKeyboard>
       </Dialog>
     </Portal>
   );

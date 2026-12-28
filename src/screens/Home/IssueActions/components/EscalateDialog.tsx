@@ -1,3 +1,4 @@
+import DismissKeyboard from '../../../../components/DismissKeyboard/DismissKeyboard';
 import React from 'react';
 import { Portal, Dialog, Paragraph, Button, TextInput } from 'react-native-paper';
 import { i18n } from '../../../../translations/i18n';
@@ -40,6 +41,7 @@ const EscalateDialog = ({
   return (
     <Portal>
       <Dialog visible={escalateDialog} onDismiss={_hideEscalateDialog}>
+        <DismissKeyboard>
         <Dialog.Content>
           {!escalatedDialog ? (
             <Paragraph>{i18n.t('you_are_escalating')}</Paragraph>
@@ -101,6 +103,7 @@ const EscalateDialog = ({
             </Button>
           </Dialog.Actions>
         )}
+        </DismissKeyboard>
       </Dialog>
     </Portal>
   );
