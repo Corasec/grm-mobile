@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -18,7 +18,7 @@ import { colors } from '../../../../utils/colors';
 import { styles } from './Content.styles';
 import AddAttachmentCard from "../../GRM/components/AddAttachmentCard";
 import { showToast } from '../../../../utils/utils';
-import { categoriesForSubType } from '../../../../utils/issueCategories';
+import { categoriesForSubType, onlyChoice } from '../../../../utils/issueCategories';
 
 const theme = {
   roundness: 12,
@@ -159,11 +159,13 @@ function Content({ stepOneParams, issueCategories, issueTypes, issueSubTypes, is
   };
 
   useEffect(() => {
-    setFilteredSubTypes(selectedIssueType ? filterSubTypes() : []);
+    const offered = selectedIssueType ? filterSubTypes() : [];
+    setFilteredSubTypes(offered);
     // Clear the chosen subtype too, not only the picker: a stale subtype of the
-    // previous type used to pass the validation.
-    setPickerSubType(null);
-    setSelectedIssueSubType(null);
+    // previous type used to pass the validation. A subtype alone under the type is chosen.
+    const only = onlyChoice(offered);
+    setPickerSubType(only ? only.name : null);
+    setSelectedIssueSubType(only ? { ...only, parent: only.parentType, parentType: undefined } : null);
   }, [selectedIssueType, subTypes]);
 
   // "De quoi s'agit-il ?" only offers the categories of the selected subtype:
@@ -174,10 +176,15 @@ function Content({ stepOneParams, issueCategories, issueTypes, issueSubTypes, is
     [categories, selectedSubTypeId]
   );
 
+  // A category chosen under another subtype no longer applies; a category alone is chosen (also
+  // when the list arrives after the subtype). A choice made by hand stays when the list reloads.
+  const categoriesSubTypeRef = useRef(selectedSubTypeId);
   useEffect(() => {
-    // A category chosen under another subtype no longer applies.
-    setPickerCategory(null);
-  }, [selectedSubTypeId]);
+    const only = onlyChoice(filteredCategories);
+    if (only) setPickerCategory(only.name);
+    else if (categoriesSubTypeRef.current !== selectedSubTypeId) setPickerCategory(null);
+    categoriesSubTypeRef.current = selectedSubTypeId;
+  }, [selectedSubTypeId, filteredCategories]);
 
 
   const pickImage = async () => {
@@ -249,8 +256,12 @@ function Content({ stepOneParams, issueCategories, issueTypes, issueSubTypes, is
   };
 
   useEffect(() => {
-    setFilteredSubComponents(selectedIssueComponent ? filterSubComponents() : []);
-    setPickerSubComponent(null); 
+    const offered = selectedIssueComponent ? filterSubComponents() : [];
+    setFilteredSubComponents(offered);
+    // A subcomponent alone under the component is chosen
+    const only = onlyChoice(offered);
+    setPickerSubComponent(only ? only.name : null);
+    setSelectedIssueSubComponent(only ? { ...only, parent: only.parentComponent, parentComponent: undefined } : null);
   }, [selectedIssueComponent, subComponents]);
 
   const onNext = () => {

@@ -1,4 +1,5 @@
 import { categoriesForSubType, normalizeParentId } from './issueCategories';
+import { onlyChoice } from './issueCategories';
 
 const cats = [
   { id: 1, name: 'Demande d\'information', parent_id: 10 },
@@ -48,4 +49,11 @@ describe('normalizeParentId', () => {
     expect(normalizeParentId('')).toBeNull();
     expect(normalizeParentId({})).toBeNull();
   });
+});
+
+it('gives the only choice of a list, else nothing', () => {
+  expect(onlyChoice([{ id: 1 }])).toEqual({ id: 1 });
+  expect(onlyChoice([{ id: 1 }, { id: 2 }])).toBeNull();
+  expect(onlyChoice([])).toBeNull();
+  expect(onlyChoice(undefined)).toBeNull();
 });
