@@ -166,8 +166,9 @@ const PrivateRoutes = () => {
       // const SYNC_INTERVAL_MS = 1.5 * 60 * 1000; // 1.5 minutes
       // const SYNC_INTERVAL_MS = 7000;
       // const SYNC_INTERVAL_MS = 20000000000000; //
+      // Nothing when a synchronisation already ran meanwhile (back to the app, a screen, a save)
       syncAllInterval = setInterval(() => {
-        syncServiceInstance.syncAll();
+        syncServiceInstance.syncIfOlderThan(SYNC_INTERVAL_MS - 30 * 1000).catch(() => undefined);
       }, SYNC_INTERVAL_MS);
     }
 

@@ -12,6 +12,10 @@ export type Syncable = {
   pushUpdate?(raw: any): Promise<void>;
   /** Server version of one record (null when unavailable). */
   fetchOne?(id: string): Promise<any | null>;
+  /** Server record formatted for the local table (null when not usable). */
+  toLocal?(item: any, parentId?: string | null): any | null;
+  /** Steps or files: their key in the answer of /issues/sync/ ("children" of each issue). */
+  syncKey?: 'comments' | 'attachments';
 };
 
 export type OfflinePaginatedListRequestControls = {

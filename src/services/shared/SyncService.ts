@@ -8,6 +8,9 @@ import { databaseServiceInstance } from '../../utils/storageManager';
 import schema from '../../migrations/appSchema';
 import { isRefusedByServer, isServerId, refusalMessage, refusedField } from './syncErrors';
 import { logActivity } from '../../utils/activityLog';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import request from '../../utils/request';
+import { setScreensReadThePhone } from './readMode';
 
 // Local database schema version, shown with the app version for support.
 export const DB_VERSION = schema.version;
@@ -28,6 +31,12 @@ export const SEND_RETRY_DELAYS_MS = [5 * 1000, 30 * 1000, 2 * 60 * 1000, 5 * 60 
 /** Configuration lists asked again at most once an hour. */
 export const REFERENCE_REFRESH_MS = 60 * 60 * 1000;
 const ISSUE_LIST_TABLES: string[] = [TABLE_NAMES.issue];
+
+/** Server time of the last answer of /issues/sync/ (same as the date of the last reception). */
+export const SYNC_CURSOR_KEY = 'issue-sync-cursor';
+export const REFERENCES_VERSION_KEY = 'issue-sync-references-version';
+/** Pages of /issues/sync/ read in one synchronisation (the rest comes with the next one). */
+export const SYNC_MAX_PAGES = 100;
 
 export const PULL_MARGIN_MS = 10 * 60 * 1000;
 
@@ -154,6 +163,16 @@ export class SyncService {
     return this.running;
   }
 
+  /** Pending sending and retry stopped (logout, tests). */
+  stopTimers(): void {
+    if (this.sendTimer) clearTimeout(this.sendTimer);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.sendTimer = null;
+    this.retryTimer = null;
+    this.retryIndex = 0;
+    this.sendRequested = false;
+  }
+
   /** Not sent for lack of an answer: tried again after 5 s, 30 s, 2 min, then every 5 min. */
   private planRetry() {
     if (this.retryTimer) {
@@ -274,6 +293,145 @@ export class SyncService {
   // --- 1. Reception --------------------------------------------------------------------------
 
   private async pull(database: Database, lastPulledAt: number | null) {
+    if (!this.syncEndpointMissing) {
+      const answer = await this.pullInOneRequest(database, lastPulledAt);
+      if (answer) return answer;
+    }
+    return this.pullList(database, lastPulledAt);
+  }
+
+  /** The server has no /issues/sync/ (older version): the lists are read one by one. */
+  private syncEndpointMissing = false;
+
+  /**
+   * Reception in one request (/issues/sync/, see the server): the issues followed by the user
+   * changed since the previous answer, with their steps and files, the issues still followed
+   * (the others are removed from the phone) and the version of the configuration lists
+   * (downloaded again only when it changed). Null: the server does not offer it.
+   */
+  private async pullInOneRequest(database: Database, lastPulledAt: number | null) {
+    const startedAt = Date.now();
+    const storedCursor = await AsyncStorage.getItem(SYNC_CURSOR_KEY).catch(() => null);
+    // The date of the last reception is the server time of its answer: else (first time,
+    // reception made the other way) everything is asked
+    const complete = !!lastPulledAt && lastPulledAt > FIRST_RECEPTION_INCOMPLETE && storedCursor === String(lastPulledAt);
+    let since: string | null = complete ? new Date(lastPulledAt as number).toISOString() : null;
+    let afterId = 0;
+    const changes: Record<string, TableChanges> = {};
+    const tableOf = (name: string) => {
+      if (!changes[name]) changes[name] = { created: [], updated: [], deleted: [] };
+      return changes[name];
+    };
+    const issueSyncable = this.syncables.find((syncable) => syncable.tableName === TABLE_NAMES.issue && syncable.toLocal);
+    if (!issueSyncable) return null;
+
+    let answer: any = null;
+    let pages = 0;
+    const issueIds: string[] = [];
+    try {
+      do {
+        const params = new URLSearchParams();
+        if (since) params.append('since', since);
+        if (afterId) params.append('after_id', String(afterId));
+        answer = await request({ url: '/issues/sync/', method: 'GET', params });
+        pages += 1;
+        const children = answer?.children ?? {};
+        for (const item of answer?.issues ?? []) {
+          const record = issueSyncable.toLocal?.(item);
+          if (!record) continue;
+          tableOf(TABLE_NAMES.issue).updated.push(record);
+          issueIds.push(record.id);
+          for (const syncable of this.childSyncables) {
+            if (!syncable.syncKey || !syncable.toLocal) continue;
+            const records = (children[String(item.id)]?.[syncable.syncKey] ?? [])
+              .map((child: any) => syncable.toLocal?.(child, record.id))
+              .filter(Boolean);
+            const table = tableOf(syncable.tableName);
+            table.updated.push(...records);
+            table.deleted.push(...(await this.staleChildren(database, syncable.tableName, record.id, records)));
+          }
+        }
+        since = answer?.next?.since ?? null;
+        afterId = Number(answer?.next?.after_id ?? 0);
+      } while (answer?.more && since && pages < SYNC_MAX_PAGES);
+    } catch (error) {
+      if (error?.response?.status === 404) {
+        this.syncEndpointMissing = true;
+        logActivity('sync', 'server without the reception in one request: lists read one by one');
+        return null;
+      }
+      // Not received: the date of the last reception does not move, everything is asked again
+      logActivity('sync', 'reception not completed: asked again next time', { error: error?.message });
+      return { changes: {} as SyncDatabaseChangeSet, timestamp: lastPulledAt ?? FIRST_RECEPTION_INCOMPLETE };
+    }
+
+    const issues = changes[TABLE_NAMES.issue]?.updated ?? [];
+    if (issues.length > 0) await this.dropLocalCopies(database, issues, tableOf(TABLE_NAMES.issue));
+
+    // Issues no longer followed (escalated to another committee, reassigned...): removed from the
+    // phone with their steps and files, except what was changed on the phone and is not sent yet
+    if (Array.isArray(answer?.issue_ids)) {
+      await this.removeIssuesNoLongerFollowed(database, new Set(answer.issue_ids.map(String)), tableOf);
+    }
+
+    // Configuration lists: only when they changed on the server (or nothing received yet)
+    const version = answer?.references_version ?? null;
+    const storedVersion = await AsyncStorage.getItem(REFERENCES_VERSION_KEY).catch(() => null);
+    let referencesFailed = false;
+    if (!complete || !version || version !== storedVersion) {
+      for (const syncable of this.syncables) {
+        if (!syncable.pullChanges || ISSUE_LIST_TABLES.includes(syncable.tableName)) continue;
+        try {
+          const result = await syncable.pullChanges({ tableName: syncable.tableName, lastPulledAt: null });
+          if (result.failed) referencesFailed = true;
+          tableOf(syncable.tableName).updated.push(...result.records);
+        } catch (error) {
+          referencesFailed = true;
+        }
+      }
+      if (!referencesFailed && version) await AsyncStorage.setItem(REFERENCES_VERSION_KEY, version).catch(() => undefined);
+    }
+
+    const cursor = since ? Date.parse(since) : NaN;
+    if (Number.isNaN(cursor) || answer?.more) {
+      // Too many pages for once: what was received is kept, the rest comes next time
+      logActivity('sync', 'reception continued next time', { pages, ...this.countChanges(changes) });
+      return { changes: changes as SyncDatabaseChangeSet, timestamp: lastPulledAt ?? FIRST_RECEPTION_INCOMPLETE };
+    }
+    await AsyncStorage.setItem(SYNC_CURSOR_KEY, String(cursor)).catch(() => undefined);
+    setScreensReadThePhone(true);
+    logActivity('sync', 'reception (one request)', {
+      since: complete ? new Date(lastPulledAt as number).toISOString() : 'all',
+      pages,
+      duration_ms: Date.now() - startedAt,
+      references: !complete || version !== storedVersion ? (referencesFailed ? 'failed' : 'downloaded') : 'unchanged',
+      ...this.countChanges(changes),
+    });
+    return { changes: changes as SyncDatabaseChangeSet, timestamp: cursor };
+  }
+
+  /** Server issues of the phone not in the followed list, unchanged on the phone. */
+  private async removeIssuesNoLongerFollowed(
+    database: Database,
+    followed: Set<string>,
+    tableOf: (name: string) => TableChanges
+  ) {
+    const local = await database.get(TABLE_NAMES.issue).query().fetch();
+    const gone = local
+      .filter((record) => isServerId(record.id) && !followed.has(record.id) && (record._raw as any)._status === 'synced')
+      .map((record) => record.id);
+    if (gone.length === 0) return;
+    tableOf(TABLE_NAMES.issue).deleted.push(...gone);
+    for (const syncable of this.childSyncables) {
+      const children = await database.get(syncable.tableName).query(Q.where('parent_id', Q.oneOf(gone))).fetch();
+      const removable = children.filter((child) => (child._raw as any)._status === 'synced').map((child) => child.id);
+      tableOf(syncable.tableName).deleted.push(...removable);
+    }
+    logActivity('sync', 'issues no longer followed removed from the phone', { count: gone.length });
+  }
+
+  /** Reception list by list (server without /issues/sync/). */
+  private async pullList(database: Database, lastPulledAt: number | null) {
     const startedAt = Date.now();
     // Nothing received completely yet: everything is asked
     const nothingYet = !lastPulledAt || lastPulledAt <= FIRST_RECEPTION_INCOMPLETE;
