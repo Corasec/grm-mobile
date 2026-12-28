@@ -91,8 +91,34 @@ const request = ({ ...options }) => {
       return Promise.reject({ message: error.message });
     }
   };
+  // The same reading asked again while it is on its way (several screens, the synchronisation):
+  // one request to the server, its answer given to all
+  const key = readingKey(options);
+  if (key) {
+    const current = readingsOnTheirWay.get(key);
+    if (current) return current;
+    const reading = client(options)
+      .then(onSuccess)
+      .catch(onError)
+      .finally(() => readingsOnTheirWay.delete(key));
+    readingsOnTheirWay.set(key, reading);
+    return reading;
+  }
   return client(options).then(onSuccess).catch(onError);
 };
+
+const readingsOnTheirWay = new Map<string, Promise<any>>();
+
+/** Key of a reading (GET); null for what changes something (never merged). */
+export function readingKey(options: any): string | null {
+  const method = String(options?.method ?? 'get').toLowerCase();
+  if (method !== 'get') return null;
+  let params = '';
+  const raw = options?.params;
+  if (raw && typeof raw.toString === 'function' && typeof raw.forEach === 'function') params = raw.toString();
+  else if (raw && typeof raw === 'object') params = JSON.stringify(raw);
+  return `${options?.url ?? ''}?${params}`;
+}
 
 
 

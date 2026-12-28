@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as IssueService from '../../services/issues/IssueService';
 import type { Issue } from '../../models/issues/Issue';
 import { useDatabase } from '@nozbe/watermelondb/react';
@@ -152,7 +152,9 @@ export function useIssue(fetchIssues: boolean = true)  {
   useEffect(() => () => {
     mountedRef.current = false;
   }, []);
+  const lastLoadRef = useRef(0);
   const reloadLists = async () => {
+    lastLoadRef.current = Date.now();
     try {
       const [assigned, reported] = await Promise.all([loadAssigneeList(searchTerm), loadReporterList(searchTerm)]);
       if (!mountedRef.current) return;
@@ -169,12 +171,19 @@ export function useIssue(fetchIssues: boolean = true)  {
   const reloadListsRef = useRef(reloadLists);
   reloadListsRef.current = reloadLists;
 
+  /** Back on the screen of the lists: reloaded when the last load is older than minAgeMs. */
+  const reloadIfOlderThan = useCallback((minAgeMs: number) => {
+    if (Date.now() - lastLoadRef.current < minAgeMs) return;
+    reloadListsRef.current();
+  }, []);
+
   useEffect(() => {
     if (!fetchIssues) return;
     return syncServiceInstance.onSyncFinished(() => reloadListsRef.current());
   }, [fetchIssues]);
 
   const fetchAssigneeIssueList = async (searchTerm: string | null = null) => {
+    lastLoadRef.current = Date.now();
     setLoading(true);
     if (!assigneeIssueList) {
       setAssigneeIssueList(await loadAssigneeList(searchTerm));
@@ -451,6 +460,7 @@ export function useIssue(fetchIssues: boolean = true)  {
     fetchMoreReporterIssueList: fetchMoreReporterIssuesList,
     fetchMoreAssigneeIssueList: fetchMoreAssigneeIssuesList,
     fetchMoreResolvedIssueList: fetchMoreResolvedIssueList,
-    fetchTrackingCodeIssueList: fetchTrackingCodeIssueList
+    fetchTrackingCodeIssueList: fetchTrackingCodeIssueList,
+    reloadIfOlderThan,
   };
 }

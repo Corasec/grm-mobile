@@ -327,7 +327,7 @@
   },
   "notif_unsent_title": "Données non envoyées",
   "notif_unsent_body": "Des données attendent d'être envoyées depuis 2 jours. Connectez-vous à internet et ouvrez l'application.",
-  "issue_pending_upload": "Pas encore envoyée : en attente de connexion",
+  "issue_pending_upload": "Pas encore envoyée : partira toute seule dès que possible",
   "issue_not_assigned": "Pas encore assignée",
   "history_system_author": "Système eMGP",
   "training_banner_title": "COMPTE DE FORMATION",
@@ -361,5 +361,6 @@
   "activity_log_clear": "Vider",
   "activity_log_empty": "Rien pour le moment.",
   "activity_log_share": "Envoyer le journal",
-  "activity_log_share_unavailable": "Le partage n'est pas disponible sur ce téléphone."
+  "activity_log_share_unavailable": "Le partage n'est pas disponible sur ce téléphone.",
+  "pending_upload_short": "Pas encore envoyée : partira toute seule dès que possible"
 }

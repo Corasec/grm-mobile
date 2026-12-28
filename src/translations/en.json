@@ -259,7 +259,7 @@
   },
   "notif_unsent_title": "Data not sent",
   "notif_unsent_body": "Data has been waiting to be sent for 2 days. Connect to the internet and open the app.",
-  "issue_pending_upload": "Not sent yet: waiting for the connection",
+  "issue_pending_upload": "Not sent yet: will go by itself as soon as possible",
   "issue_not_assigned": "Not assigned yet",
   "history_system_author": "eMGP system",
   "training_banner_title": "TRAINING ACCOUNT",
@@ -293,5 +293,6 @@
   "activity_log_clear": "Clear",
   "activity_log_empty": "Nothing yet.",
   "activity_log_share": "Send the log",
-  "activity_log_share_unavailable": "Sharing is not available on this phone."
+  "activity_log_share_unavailable": "Sharing is not available on this phone.",
+  "pending_upload_short": "Not sent yet: will go by itself as soon as possible"
 }

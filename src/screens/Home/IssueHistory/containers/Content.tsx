@@ -24,6 +24,8 @@ import { filesOfStep, isAudioFile } from '../../../../utils/stepFiles';
 import { useFocusEffect } from '@react-navigation/native';
 import { syncServiceInstance } from '../../../../services/shared/SyncService';
 import { historyAuthor } from '../../../../utils/historyAuthor';
+import SendStateIcon from '../../../../components/SendStateIcon/SendStateIcon';
+import { stepRefusalText } from '../../../../utils/syncRefusals';
 
 // Where a file can be shown from: signed server link, downloaded copy or local file not sent yet
 const fileUri = (file) => file?.file ?? (file?.local_url ? file.local_url : file?.url);
@@ -133,12 +135,11 @@ function Content({ issue }) {
           <Text style={styles.stepNote} numberOfLines={2}>
             {item.comment}
           </Text>
-          <Text style={styles.dateLabel}>{moment(item.due_date).format('LLL')}</Text>
-          {item.pending_upload ? (
-            <Text testID="step-pending-upload" style={[styles.dateLabel, { color: '#b26a00' }]}>
-              {i18n.t('step_pending_upload')}
-            </Text>
-          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={styles.dateLabel}>{moment(item.due_date).format('LLL')}</Text>
+            {/* Not on the server yet (sent in the background), or refused by it */}
+            <SendStateIcon pending={!!item.pending_upload} refusalText={stepRefusalText(item)} />
+          </View>
           {renderStepFiles(filesOfStep(item, issueAttachmentsList))}
         </TouchableOpacity>
       </View>

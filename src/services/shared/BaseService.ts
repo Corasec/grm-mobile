@@ -24,19 +24,12 @@ export type EndOfList = {
 };
 
 /**
- * A change could not be sent at once although the phone is online (server not reached, answer
- * lost): send it with a synchronisation a few seconds later instead of the next round.
+ * Something was saved on the phone: sent in the background (see SyncService.requestSend).
  */
-const KEPT_SYNC_DELAY_MS = 5 * 1000;
-let keptTimer: ReturnType<typeof setTimeout> | null = null;
 export function keptForSync() {
-  if (keptTimer) clearTimeout(keptTimer);
-  keptTimer = setTimeout(() => {
-    keptTimer = null;
-    // Imported here: the synchronisation service itself uses this module
-    const { syncServiceInstance } = require('./SyncService');
-    syncServiceInstance?.syncAll?.().catch?.(() => undefined);
-  }, KEPT_SYNC_DELAY_MS);
+  // Imported here: the synchronisation service itself uses this module
+  const { syncServiceInstance } = require('./SyncService');
+  syncServiceInstance?.requestSend?.();
 }
 
 import { logActivity } from '../../utils/activityLog';
@@ -59,7 +52,13 @@ export class BaseService<T> {
   forcePaginateFromLocalNoAccessToBackendList = false;
   constructor(
     private localRepository: BaseLocalRepository<T>,
-    private remoteRepository: BaseRemoteRepository<T>
+    private remoteRepository: BaseRemoteRepository<T>,
+    /**
+     * reference: list of the configuration (statuses, categories, types...), refreshed by the
+     * synchronisation (at most once an hour): the screens read the copy on the phone, the server
+     * only when the phone has none yet (they asked it at each opening).
+     */
+    private options: { reference?: boolean } = {}
   ) {}
 
   async bulkCreate(entries: T[]): Promise<void> {
@@ -72,56 +71,28 @@ export class BaseService<T> {
   }
 
   /**
-   * Save an item on the phone and, when online, on the server.
+   * Save an item: on the phone at once, on the server in the background.
    *
-   * - Item already on the server (server id): sent as an update. Accepted: the local copy is marked
-   *   synced (the synchronisation will not send it again). Not sent: it waits for the next
-   *   synchronisation, which also handles a refusal.
-   * - New item (no id yet): sent as a creation. Accepted: kept locally with the server id. Not
-   *   sent: kept with a phone id, the synchronisation sends it later.
-   * - Offline: saved on the phone only.
+   * Saved on the phone first, at once (nobody waits for the server, online or not), then sent in
+   * the background by the synchronisation service, in order (issue, its steps, their files),
+   * tried again when the server does not answer; a refusal of the server is shown (see
+   * SyncService). Until it is sent, the item is marked "not sent yet" on the screens.
    */
   async upsert(item: any): Promise<any | null> {
     watermelonController.isManuallyUpdating = true;
+    let saved: any = null;
     try {
-      const state = await NetInfo.fetch();
-      {
-        const payload: any = this.localRepository.fromLocalToRemote(item);
-        if (isServerId(payload?.id)) {
-          try {
-            await this.remoteRepository.update(payload.id, payload);
-            logWrongOfflineHint(state, 'update');
-            const saved = await this.localRepository.upsert(item);
-            await markRecordSynced(saved);
-            return saved;
-          } catch (error) {
-            console.log('[BaseService] Update kept for the next synchronisation', error?.message);
-            logActivity('data', 'change kept on the phone for the next synchronisation', { table: this.localRepository.tableName, error: error?.message });
-          }
-        } else if (!item?.id) {
-          try {
-            const created: any = await this.remoteRepository.create(payload);
-            const serverId = created?.data?.id;
-            if (serverId != null) {
-              logWrongOfflineHint(state, 'creation');
-              return await this.localRepository.upsert(item, serverId);
-            }
-          } catch (error) {
-            console.log('[BaseService] Creation kept for the next synchronisation', error?.message);
-            logActivity('data', 'creation kept on the phone for the next synchronisation', { table: this.localRepository.tableName, error: error?.message });
-          }
-        }
-      }
-      const kept = await this.localRepository.upsert(item);
-      // Sent by a synchronisation a few seconds later (nothing happens when really offline)
-      keptForSync();
-      return kept;
+      saved = await this.localRepository.upsert(item);
+      logActivity('data', 'saved on the phone, sending in the background', { table: this.localRepository.tableName });
     } catch (err) {
       console.warn('[BaseService] Upsert failed. Reason: ', err);
+      logActivity('error', 'not saved on the phone', { table: this.localRepository.tableName, error: err?.message });
       return null;
     } finally {
       watermelonController.isManuallyUpdating = false;
     }
+    keptForSync();
+    return saved;
   }
 
   async getAll(
@@ -136,6 +107,15 @@ export class BaseService<T> {
     searchTerm: string | null = null
   ): Promise<T[]> {
     const state = await NetInfo.fetch();
+
+    if (this.options.reference && !forceFetchFromLocal) {
+      try {
+        const local = await this.localRepository.getAll(sortBy, sortOrder, null, null, parentId, null, null, true, extraQueries);
+        if (local.results.length > 0) return local.results;
+      } catch (error) {
+        // Read from the server below
+      }
+    }
 
     if (!forceFetchFromLocal) {
       try {
