@@ -352,5 +352,6 @@
   "field_component": "Composante",
   "field_sub_component": "Sous-composante",
   "field_comment": "Étape",
-  "field_file": "Fichier"
+  "field_file": "Fichier",
+  "location_details": "Précisions sur le lieu :"
 }

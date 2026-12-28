@@ -210,6 +210,18 @@ function Content({ issue, attachments, refetchAttachment }) {
                   : (issue.administrative_region?.name ?? i18n.t('information_not_available'))}
               </Text>
             </Text>
+            {issue.location_description ? (
+              <Text style={styles.subtitle} testID="issue-location-details">
+                {i18n.t('location_details')}{' '}
+                <Text style={styles.text}>
+                  {issue.citizen &&
+                  issue.citizen.type === ConfidentialityChoices.CONFIDENTIAL &&
+                  !isIssueAssignedToMe
+                    ? i18n.t('confidential')
+                    : issue.location_description}
+                </Text>
+              </Text>
+            ) : null}
             <Text style={styles.subtitle}>
               {i18n.t('assigned_to')}{' '}
               <Text style={styles.text}> {issue.assignee?.name ?? 'Pending Assigment'}</Text>
