@@ -12,3 +12,17 @@
 -keep class com.facebook.react.turbomodule.** { *; }
 
 # Add any project specific keep options here:
+
+# @generated begin expo-build-properties - expo prebuild (DO NOT MODIFY)
+# React Native libraries without rules of their own: kept whole (reflection, JNI)
+-keep class com.nozbe.watermelondb.** { *; }
+-keep class com.reactnativecommunity.asyncstorage.** { *; }
+-keep class com.reactcommunity.rndatetimepicker.** { *; }
+-keep class com.reactnativecommunity.netinfo.** { *; }
+-keep class com.swmansion.gesturehandler.** { *; }
+-keep class org.linusu.** { *; }
+-keep class com.reactnativepagerview.** { *; }
+-keep class com.th3rdwave.safeareacontext.** { *; }
+# Readable stack traces in the crash screen and the activity log
+-keepattributes SourceFile,LineNumberTable
+# @generated end expo-build-properties

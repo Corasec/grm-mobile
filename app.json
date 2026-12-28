@@ -22,7 +22,7 @@
       "bundleIdentifier": "com.setcobj.grmapp"
     },
     "android": {
-      "versionCode": 27,
+      "versionCode": 28,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -78,7 +78,8 @@
         {
           "android": {
             "usesCleartextTraffic": true,
-            "enableMinifyInReleaseBuilds": false
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "# React Native libraries without rules of their own: kept whole (reflection, JNI)\n-keep class com.nozbe.watermelondb.** { *; }\n-keep class com.reactnativecommunity.asyncstorage.** { *; }\n-keep class com.reactcommunity.rndatetimepicker.** { *; }\n-keep class com.reactnativecommunity.netinfo.** { *; }\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class org.linusu.** { *; }\n-keep class com.reactnativepagerview.** { *; }\n-keep class com.th3rdwave.safeareacontext.** { *; }\n# Readable stack traces in the crash screen and the activity log\n-keepattributes SourceFile,LineNumberTable"
           },
           "ios": {
             "infoPlist": {
