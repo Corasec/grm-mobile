@@ -18,6 +18,7 @@ import moment from 'moment';
 import { getSessionData } from '../../../../store/ducks/authentication.duck';
 import { Issue } from '../../../../models/issues/Issue';
 import { IssueStatus } from '../../../../models/issues/IssueStatus';
+import { hasAssignee } from '../../../../utils/reportedIssues';
 
 function IssueListView({
   fetchMoreAssigneeIssueList,
@@ -146,6 +147,15 @@ function IssueListView({
                 {item.status?.name}
               </Text>
             </Text>
+            {item.pending_upload ? (
+              <Text style={[styles.subTitle, { color: colors.inProgress }]} testID="issue-pending-upload">
+                {i18n.t('issue_pending_upload')}
+              </Text>
+            ) : !hasAssignee(item) ? (
+              <Text style={[styles.subTitle, { color: colors.inProgress }]} testID="issue-not-assigned">
+                {i18n.t('issue_not_assigned')}
+              </Text>
+            ) : null}
           </View>
           <View style={styles.proceedIconContainer}>
             <MaterialCommunityIcons name="chevron-right-circle" size={24} color={colors.primary} />

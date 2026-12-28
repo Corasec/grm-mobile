@@ -7,6 +7,8 @@ import { TABLE_NAMES } from '../../migrations/tableName';
 import { Syncable } from '../shared/types';
 import { OfflinePaginatedListRequestControls } from '../shared/types';
 import { LocalGetAllEventInfo } from '../../repositories/shared/BaseLocalRepository';
+import { Q } from '@nozbe/watermelondb';
+import { databaseServiceInstance } from '../../utils/storageManager';
 
 const localRepository = new IssueLocalRepository();
 const remoteRepository = new IssueRemoteRepository();
@@ -29,6 +31,19 @@ export async function fetchIssueList(endpointType: string, fetchAll: boolean = f
     return issueList;
   } catch (error) {
     console.error('Error syncing issues:', error);
+  }
+}
+
+/** Issues recorded on the phone and not sent to the server yet (WatermelonDB status "created"). */
+export async function fetchUnsentLocalIssues(): Promise<Issue[]> {
+  try {
+    const database = databaseServiceInstance.database;
+    if (!database) return [];
+    const rows = await database.get(TABLE_NAMES.issue).query(Q.where('_status', 'created')).fetch();
+    return rows.map((row: any) => localRepository.fromLocalToRemote(row));
+  } catch (error) {
+    console.error('Error reading unsent issues:', error);
+    return [];
   }
 }
 

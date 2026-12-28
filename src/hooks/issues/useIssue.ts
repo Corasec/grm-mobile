@@ -7,6 +7,8 @@ import { TABLE_NAMES } from '../../migrations/tableName';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { removeDuplicatesOptimized } from '../../utils/utils';
 import { Q } from '@nozbe/watermelondb';
+import { syncServiceInstance } from '../../services/shared/SyncService';
+import { isReportedBy, mergeUnsentReportedIssues } from '../../utils/reportedIssues';
 
 const PAGE_SIZE = 20
 const INITIAL_PREV_PAGE = 0
@@ -119,34 +121,55 @@ export function useIssue(fetchIssues: boolean = true)  {
     setResolvedOfflinePaginationHasStarted(false);
   };
 
+  const loadAssigneeList = async (term: string | null = null): Promise<Issue[]> => {
+    const issuesList =
+      (await IssueService.fetchIssueList('assignee', false, [Q.where('assignee', Q.notEq('null'))], term)) ?? [];
+    return issuesList.filter((issue) =>
+      issue.assignee
+        ? session.user_id == issue?.assignee?.id || session.user_id == issue.assignee
+        : false
+    );
+  };
+
+  // Server list (or phone list offline) + the issues recorded on the phone and not sent yet
+  const loadReporterList = async (term: string | null = null): Promise<Issue[]> => {
+    const issuesList = (await IssueService.fetchIssueList('reporter', false, null, term)) ?? [];
+    const own = issuesList.filter((issue) => isReportedBy(issue, session.user_id));
+    if (term) return own;
+    return mergeUnsentReportedIssues(own, await IssueService.fetchUnsentLocalIssues(), session.user_id);
+  };
+
+  // After each synchronisation (issue sent, assigned, status changed): lists reloaded in place
+  useEffect(() => {
+    if (!fetchIssues) return;
+    let active = true;
+    const stop = syncServiceInstance.onSyncFinished(async () => {
+      try {
+        const [assigned, reported] = await Promise.all([loadAssigneeList(searchTerm), loadReporterList(searchTerm)]);
+        if (!active) return;
+        setAssigneeIssueList(assigned);
+        setReporterIssueList(reported);
+      } catch (error) {
+        console.error('Error refreshing the issue lists after sync', error);
+      }
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [fetchIssues, searchTerm]);
+
   const fetchAssigneeIssueList = async (searchTerm: string | null = null) => {
     setLoading(true);
     if (!assigneeIssueList) {
-      const issuesList = await IssueService.fetchIssueList('assignee',
-        false,
-        [Q.where('assignee', Q.notEq('null'))],
-        searchTerm
-      );
-      const filteredList = issuesList.filter((issue) =>
-        issue.assignee
-          ? session.user_id == issue?.assignee?.id || session.user_id == issue.assignee
-          : false
-      );
-      setAssigneeIssueList(filteredList);
-
+      setAssigneeIssueList(await loadAssigneeList(searchTerm));
     }
   };
 
   const fetchReporterIssueList = async (searchTerm = null) => {
     setLoading(true);
     if (!reporterIssueList) {
-      const issuesList = await IssueService.fetchIssueList('reporter', searchTerm);
-      const filteredList = issuesList.filter((issue) =>
-        issue.reporter
-          ? session.user_id == issue?.reporter?.id || session.user_id == issue.reporter
-          : false
-      );
-      setReporterIssueList(filteredList);
+      setReporterIssueList(await loadReporterList(searchTerm));
     }
   };
 

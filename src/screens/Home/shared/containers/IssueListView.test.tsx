@@ -180,4 +180,15 @@ describe('IssueListView', () => {
       });
     }
   });
+
+  it('marks an issue not assigned yet, and one not sent yet', () => {
+    const reporterIssueList = [
+      makeIssue({ id: '1', tracking_code: 'A', assignee: null }),
+      makeIssue({ id: '2', tracking_code: 'B', assignee: null, pending_upload: true }),
+      makeIssue({ id: '3', tracking_code: 'C' }),
+    ];
+    const tree = render({ ...defaultProps, reporterIssueList });
+    expect(tree.root.findAllByProps({ testID: 'issue-not-assigned' }).filter((n) => typeof n.type === 'string')).toHaveLength(1);
+    expect(tree.root.findAllByProps({ testID: 'issue-pending-upload' }).filter((n) => typeof n.type === 'string')).toHaveLength(1);
+  });
 });

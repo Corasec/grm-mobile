@@ -7,6 +7,7 @@ import {
   TouchableWithoutFeedback,
   KeyboardAvoidingView,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
 import { useDispatch } from 'react-redux';
@@ -96,7 +97,10 @@ function Login()
   });
 
   return (
+    // Android resizes the window for the keyboard (adjustResize, edge-to-edge): a keyboard-avoiding
+    // view there moved the form a second time, out of sight. It is only used on iOS.
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{
         backgroundColor: 'white',
         flex: 1,
@@ -105,7 +109,7 @@ function Login()
       }}
       contentContainerStyle={{ flexGrow: 1 }}
     >
-      <KeyboardAvoidingView style={styles.containerView} behavior="position">
+      <KeyboardAvoidingView style={styles.containerView} behavior={Platform.OS === 'ios' ? 'position' : undefined}>
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
           {/* <MapBg */}
           {/*  width={220} */}
@@ -136,7 +140,7 @@ function Login()
         </View>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={styles.loginScreenContainer}>
-            <KeyboardAvoidingView style={styles.containerView} behavior="padding">
+            <KeyboardAvoidingView style={styles.containerView} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
               <View style={styles.formContainer}>
                 <View style={{ borderRadius: 10, marginBottom: 16 }}>
                   <Controller

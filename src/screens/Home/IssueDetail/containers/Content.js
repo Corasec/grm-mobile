@@ -4,7 +4,7 @@ import { styles } from './Content.styles';
 import * as ImagePicker from 'expo-image-picker';
 import moment from 'moment';
 import { colors } from '../../../../utils/colors';
-import { useBackHandler } from '@react-native-community/hooks';
+import { useBackHandler } from '../../../../hooks/useBackHandler';
 import CustomSeparator from '../../../../components/CustomSeparator/CustomSeparator';
 import { i18n } from "../../../../translations/i18n";
 import { Button } from 'react-native-paper';
