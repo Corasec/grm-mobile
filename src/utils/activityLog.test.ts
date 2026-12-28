@@ -10,6 +10,8 @@ import {
   activityLogAsText,
   cleanUrl,
   formatEntry,
+  phoneTime,
+  phoneTimeZone,
   getActivityEntries,
   isActivityLogEnabled,
   logActivity,
@@ -60,5 +62,16 @@ describe('activity log', () => {
     const line = formatEntry(getActivityEntries()[0]);
     expect(line).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \[http\] GET \/issues\/assignee\/ 200 duration_ms=120$/);
     expect(activityLogAsText({ app: 'v2.1.0' }).split('\n')[0]).toBe('# app: v2.1.0');
+  });
+
+  it('at the time of the phone, not in UTC', () => {
+    const iso = '2026-12-28T17:04:19.680Z';
+    const date = new Date(iso);
+    const expected = `${date.getHours()}`.padStart(2, '0') + ':04:19.680';
+    expect(phoneTime(iso)).toContain(expected);
+    expect(phoneTime('not a date')).toBe('not a date');
+    // Benin: one hour ahead of UTC
+    expect(phoneTimeZone({ getTimezoneOffset: () => -60 } as any)).toBe('UTC+01:00');
+    expect(phoneTimeZone({ getTimezoneOffset: () => 150 } as any)).toBe('UTC-02:30');
   });
 });

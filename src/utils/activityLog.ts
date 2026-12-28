@@ -149,9 +149,32 @@ export async function clearActivityLog(): Promise<void> {
   listeners.forEach((listener) => listener());
 }
 
-/** One line per entry, like a server log: "2026-12-28 07:42:01.123 [http] GET /issues/… 200 …". */
+const pad = (value: number, size = 2) => String(value).padStart(size, '0');
+
+/** Time of the phone (the entries are kept in UTC): "2026-12-28 08:42:01.123". */
+export function phoneTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
+  );
+}
+
+/** Offset of the phone time to UTC, for the header of the export: "UTC+01:00". */
+export function phoneTimeZone(at: Date = new Date()): string {
+  const minutes = -at.getTimezoneOffset();
+  const sign = minutes >= 0 ? '+' : '-';
+  return `UTC${sign}${pad(Math.floor(Math.abs(minutes) / 60))}:${pad(Math.abs(minutes) % 60)}`;
+}
+
+/**
+ * One line per entry, like a server log, at the time of the phone (the one on its screen):
+ * "2026-12-28 08:42:01.123 [http] GET /issues/… 200 …". The dates sent to the server inside the
+ * entries (since=…Z) stay in UTC.
+ */
 export function formatEntry(entry: ActivityEntry): string {
-  const time = entry.t.replace('T', ' ').replace('Z', '');
+  const time = phoneTime(entry.t);
   const details = entry.d
     ? ' ' + Object.keys(entry.d).map((key) => `${key}=${entry.d![key]}`).join(' ')
     : '';

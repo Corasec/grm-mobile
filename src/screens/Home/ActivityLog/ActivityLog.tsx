@@ -11,11 +11,13 @@ import { useSelector } from 'react-redux';
 import { i18n } from '../../../translations/i18n';
 import { colors } from '../../../utils/colors';
 import { appVersion } from '../../../utils/appVersion';
+import Constants from 'expo-constants';
 import {
   activityLogAsJson,
   activityLogAsText,
   clearActivityLog,
   formatEntry,
+  phoneTimeZone,
   getActivityEntries,
   onActivity,
 } from '../../../utils/activityLog';
@@ -25,7 +27,11 @@ const SHOWN = 500;
 export function exportHeader(session: any) {
   return {
     app: appVersion,
+    // versionCode: tells the test builds apart (the version stays the same)
+    build: Constants.expoConfig?.android?.versionCode ?? '',
     exported_at: new Date().toISOString(),
+    // The lines are at the time of the phone
+    time_zone: phoneTimeZone(),
     platform: `${Platform.OS} ${Platform.Version}`,
     user_id: session?.user_id ?? '',
   };
