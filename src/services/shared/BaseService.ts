@@ -39,6 +39,8 @@ export function keptForSync() {
   }, KEPT_SYNC_DELAY_MS);
 }
 
+import { logActivity } from '../../utils/activityLog';
+
 /**
  * The connection state given by the phone is only a hint: it said "offline" while the server
  * answered (the synchronisation, which does not ask it, kept working), and the screens then read
@@ -49,6 +51,7 @@ export function keptForSync() {
 function logWrongOfflineHint(state: any, what: string) {
   if (state && state.isConnected === false) {
     console.log(`[BaseService] Phone said offline (${state.type}), server answered: ${what}`);
+    logActivity('net', 'phone said offline, the server answered', { what, type: state.type });
   }
 }
 
@@ -93,6 +96,7 @@ export class BaseService<T> {
             return saved;
           } catch (error) {
             console.log('[BaseService] Update kept for the next synchronisation', error?.message);
+            logActivity('data', 'change kept on the phone for the next synchronisation', { table: this.localRepository.tableName, error: error?.message });
           }
         } else if (!item?.id) {
           try {
@@ -104,6 +108,7 @@ export class BaseService<T> {
             }
           } catch (error) {
             console.log('[BaseService] Creation kept for the next synchronisation', error?.message);
+            logActivity('data', 'creation kept on the phone for the next synchronisation', { table: this.localRepository.tableName, error: error?.message });
           }
         }
       }
@@ -158,6 +163,7 @@ export class BaseService<T> {
           console.warn(
             '[BaseService] Remote sync failed. Will retry later. Proceeding with local retrieval'
           );
+          logActivity('data', 'list read from the phone copy (server answer not usable)', { list: endpointType ?? parentId });
 
           const getAllResponse = await this.localRepository.getAll(
             sortBy,
@@ -178,6 +184,7 @@ export class BaseService<T> {
         console.warn(
           '[BaseService] Remote sync failed. Will retry later. Proceeding with local retrieval. Reason: '
         );
+        logActivity('data', 'list read from the phone copy (server not reached)', { list: endpointType ?? parentId, error: err?.message });
         const getAllResponse = await this.localRepository.getAll(
           sortBy,
           sortOrder,

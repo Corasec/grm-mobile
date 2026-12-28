@@ -2,6 +2,7 @@ import axios from "axios";
 import config from "../../config";
 import { appVersion } from "./appVersion";
 import { isAppVersionObsolete, isSessionRejected, notifySessionRejected } from "./session";
+import { cleanUrl, logActivity } from "./activityLog";
 
 /**
  * A request without answer must end: with no limit, a connection stalled by a weak network kept
@@ -12,6 +13,43 @@ export const REQUEST_TIMEOUT_MS = 30 * 1000;
 export const UPLOAD_TIMEOUT_MS = 2 * 60 * 1000;
 
 export const client = axios.create({ baseURL: config.API_AUTH_BASE_URL, timeout: REQUEST_TIMEOUT_MS });
+
+// Activity log (test versions): each request with its answer or why there was none
+client.interceptors.request.use((options: any) => {
+  options.metadata = { startedAt: Date.now() };
+  return options;
+});
+function requestDetails(options: any) {
+  return {
+    duration_ms: options?.metadata?.startedAt ? Date.now() - options.metadata.startedAt : undefined,
+    timeout_ms: options?.timeout,
+  };
+}
+function requestLabel(options: any) {
+  return `${String(options?.method ?? 'get').toUpperCase()} ${cleanUrl(options?.url, options?.params)}`;
+}
+client.interceptors.response.use(
+  (response: any) => {
+    const size = typeof response?.data === 'string' ? response.data.length : JSON.stringify(response?.data ?? '').length;
+    logActivity('http', `${requestLabel(response?.config)} ${response?.status}`, { ...requestDetails(response?.config), size });
+    return response;
+  },
+  (error: any) => {
+    const options = error?.config;
+    if (error?.response) {
+      const data = error.response.data;
+      logActivity('http', `${requestLabel(options)} ${error.response.status}`, {
+        ...requestDetails(options),
+        // Field names only (never their values)
+        fields: data && typeof data === 'object' ? Object.keys(data.errors && typeof data.errors === 'object' ? data.errors : data).join(',') : undefined,
+      });
+    } else {
+      const why = error?.code === 'ECONNABORTED' || /timeout/i.test(error?.message ?? '') ? 'TIMEOUT' : 'NO ANSWER';
+      logActivity('http', `${requestLabel(options)} ${why}`, { ...requestDetails(options), error: error?.message });
+    }
+    return Promise.reject(error);
+  }
+);
 
 const request = ({ ...options }) => {
   client.defaults.headers.common["App-Version"] = appVersion;

@@ -354,5 +354,12 @@
   "field_comment": "Étape",
   "field_file": "Fichier",
   "location_details": "Précisions sur le lieu :",
-  "step_pending_upload": "Pas encore envoyée au serveur : partira à la prochaine synchronisation"
+  "step_pending_upload": "Pas encore envoyée au serveur : partira à la prochaine synchronisation",
+  "activity_log": "Journal de l'appli",
+  "activity_log_help": "Version de test : ce que l'appli a fait (requêtes au serveur, synchronisations, réseau, erreurs). {{count}} lignes gardées, les plus récentes en haut. Aucun contenu de plainte ni donnée personnelle.",
+  "activity_log_export_txt": "Partager (.txt)",
+  "activity_log_clear": "Vider",
+  "activity_log_empty": "Rien pour le moment.",
+  "activity_log_share": "Envoyer le journal",
+  "activity_log_share_unavailable": "Le partage n'est pas disponible sur ce téléphone."
 }

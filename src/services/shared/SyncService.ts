@@ -7,6 +7,7 @@ import { Syncable } from './types';
 import { databaseServiceInstance } from '../../utils/storageManager';
 import schema from '../../migrations/appSchema';
 import { isRefusedByServer, isServerId, refusalMessage, refusedField } from './syncErrors';
+import { logActivity } from '../../utils/activityLog';
 
 // Local database schema version, shown with the app version for support.
 export const DB_VERSION = schema.version;
@@ -133,19 +134,24 @@ export class SyncService {
     }
 
     if (!this.isSyncFinished) {
+      logActivity('sync', 'skipped: one already running');
       return false;
     }
 
     if (watermelonController.isManuallyUpdating) {
+      logActivity('sync', 'skipped: a save is in progress');
       return false;
     }
 
     this.isSyncFinished = false;
+    const startedAt = Date.now();
+    logActivity('sync', 'start');
     try {
       await this.runSyncSteps();
     } finally {
       // Whatever happened, the next synchronisation can run
       this.isSyncFinished = true;
+      logActivity('sync', 'end', { duration_ms: Date.now() - startedAt });
     }
     return true;
   }
@@ -194,6 +200,7 @@ export class SyncService {
       });
     } catch (error) {
       console.log('Synchronisation not completed', error?.message ?? error);
+      logActivity('error', 'synchronisation not completed', { error: error?.message ?? String(error) });
     }
 
     try {
@@ -262,9 +269,14 @@ export class SyncService {
       // First reception incomplete: everything is asked again next time, but what was received is
       // kept and what the phone holds is sent now (stopping here blocked every sending after a
       // new login as long as one read failed)
+      logActivity('sync', 'reception incomplete (first): everything asked again next time', this.countChanges(changes));
       return { changes: changes as SyncDatabaseChangeSet, timestamp: FIRST_RECEPTION_INCOMPLETE };
     }
     // Something could not be read: the date of the last reception does not move, it is asked again
+    logActivity('sync', failed ? 'reception incomplete: asked again next time' : 'reception', {
+      since: since ? new Date(since).toISOString() : 'all',
+      ...this.countChanges(changes),
+    });
     return { changes: changes as SyncDatabaseChangeSet, timestamp: failed ? lastPulledAt : startedAt };
   }
 
@@ -383,6 +395,12 @@ export class SyncService {
       // Steps and files are not changed on the server once sent: nothing to send for updates
     }
 
+    logActivity('sync', 'sending', {
+      ...this.countChanges(changes as any, 'pending'),
+      server_ids: serverIds.length,
+      refused: refusals.length,
+      kept: Object.values(rejectedIds).reduce((total: number, ids: any) => total + (ids?.length ?? 0), 0),
+    });
     return { experimentalRejectedIds: rejectedIds };
   }
 
@@ -457,7 +475,21 @@ export class SyncService {
     }
   }
 
+  /** Number of records per table (for the activity log). */
+  private countChanges(changes: Record<string, any>, prefix = '') {
+    const counts: Record<string, number> = {};
+    Object.keys(changes ?? {}).forEach((table) => {
+      const change = changes[table] ?? {};
+      const total = (change.created?.length ?? 0) + (change.updated?.length ?? 0) + (change.deleted?.length ?? 0);
+      if (total > 0) counts[`${prefix ? prefix + '_' : ''}${table}`] = total;
+    });
+    return counts;
+  }
+
   private keepRefusals(refusals: SyncRefusal[]) {
+    refusals.forEach((refusal) =>
+      logActivity('sync', `refused by the server (${refusal.kind})`, { table: refusal.table, id: refusal.id, field: refusal.field })
+    );
     const previous = this.refusals;
     // Pending records refused again stay listed; restored changes are reported once
     this.refusals = new Map(

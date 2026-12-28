@@ -272,5 +272,12 @@
   "field_comment": "Intambwe",
   "field_file": "Dosiye",
   "location_details": "Ibisobanuro by’ahantu:",
-  "step_pending_upload": "Ntiroherezwa kuri seriveri: izoherezwa ubutaha"
+  "step_pending_upload": "Ntiroherezwa kuri seriveri: izoherezwa ubutaha",
+  "activity_log": "Ibyakozwe na porogaramu",
+  "activity_log_help": "Verisiyo y'igerageza: ibyo porogaramu yakoze. Imirongo {{count}}.",
+  "activity_log_export_txt": "Sangiza (.txt)",
+  "activity_log_clear": "Siba",
+  "activity_log_empty": "Nta kintu kiraboneka.",
+  "activity_log_share": "Ohereza",
+  "activity_log_share_unavailable": "Gusangiza ntibishoboka kuri iyi telefone."
 }

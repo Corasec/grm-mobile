@@ -19,6 +19,7 @@ import RegisterVotesActivity from './RegisterVotesActivity/RegisterVotesActivity
 import BudgetAllocation from './BudgetAllocation/BudgetAllocation';
 import BudgetLog from './BudgetLog/BudgetLog';
 import ChangePassword from './ChangePassword/ChangePassword';
+import ActivityLog from './ActivityLog/ActivityLog';
 import GRM from './GRM/GRM';
 import CitizenReportContactMethod from './CitizenReportContactMethod/CitizenReportContactMethod';
 import CitizenReportStep2 from './CitizenReportStep2/CitizenReportStep2';
@@ -285,6 +286,11 @@ function ProfileStackScreen() {
         name="ChangePassword"
         options={({ navigation, route }) => customHeaderOptions(i18n.t('change_password'))}
         component={ChangePassword}
+      />
+      <ProfileStack.Screen
+        name="ActivityLog"
+        options={({ navigation, route }) => customHeaderOptions(i18n.t('activity_log'))}
+        component={ActivityLog}
       />
     </ProfileStack.Navigator>
   );

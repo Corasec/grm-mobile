@@ -286,5 +286,12 @@
   "field_comment": "Step",
   "field_file": "File",
   "location_details": "Location details:",
-  "step_pending_upload": "Not sent to the server yet: will go with the next synchronisation"
+  "step_pending_upload": "Not sent to the server yet: will go with the next synchronisation",
+  "activity_log": "App log",
+  "activity_log_help": "Test version: what the app did (server requests, synchronisations, network, errors). {{count}} lines kept, newest first. No issue content nor personal data.",
+  "activity_log_export_txt": "Share (.txt)",
+  "activity_log_clear": "Clear",
+  "activity_log_empty": "Nothing yet.",
+  "activity_log_share": "Send the log",
+  "activity_log_share_unavailable": "Sharing is not available on this phone."
 }
