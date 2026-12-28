@@ -20,7 +20,7 @@ import { databaseServiceInstance, getData, hasUnsentLocalChanges, storeData } fr
 import { onSessionRejected } from '../utils/session';
 import { showToast } from '../utils/utils';
 import { refusalText } from '../utils/syncRefusals';
-import notifee, { EventType } from '@notifee/react-native';
+import * as Notifications from 'expo-notifications';
 import { useNavigation } from '@react-navigation/native';
 import { clearAttention, refreshAttention } from '../services/attentionService';
 
@@ -64,18 +64,19 @@ const PrivateRoutes = () => {
     if (!dbReady) return;
     const openAttention = () => navigation.navigate('Main', { screen: 'Home', params: { screen: 'Attention' } });
     let cancelled = false;
-    notifee
-      .getInitialNotification()
+    // Opened by tapping a notification (app closed or in the background)
+    Notifications.getLastNotificationResponseAsync()
       .then((initial) => {
-        if (initial && !cancelled) setTimeout(openAttention, 500);
+        if (initial && !cancelled) {
+          Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+          setTimeout(openAttention, 500);
+        }
       })
       .catch(() => undefined);
-    const stop = notifee.onForegroundEvent(({ type }) => {
-      if (type === EventType.PRESS) openAttention();
-    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(() => openAttention());
     return () => {
       cancelled = true;
-      stop();
+      subscription.remove();
     };
   }, [dbReady]);
 

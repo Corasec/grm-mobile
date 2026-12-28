@@ -4,7 +4,15 @@ import { colors } from '../../../../utils/colors';
 import { IconButton } from 'react-native-paper';
 const { width } = Dimensions.get('screen');
 import { i18n } from '../../../../translations/i18n';
-import { Audio } from 'expo-av';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
 import { useState, useEffect } from 'react';
 
 const milliSecondToHHMMSS = (value) => {
@@ -19,84 +27,50 @@ const milliSecondToHHMMSS = (value) => {
   return `${hrs}${mins}${scnds}`;
 };
 
+/**
+ * Voice note of a step: record (full mode), play, pause, delete; playback mode for a note already
+ * saved. expo-audio (expo-av is no longer maintained): the recorder and the player are released by
+ * their hooks when the card closes.
+ */
 const RecordingCard = ({ onRecordingSaved, mode = 'full', initialURI }) => {
-  const [recording, setRecording] = useState(null);
-  const [recordingURI, setRecordingURI] = useState(null);
-  const [current, setCurrent] = useState('00:00');
-  const [duration, setDuration] = useState('00:00');
-  const [sound, setSound] = useState(null);
-  const [playing, setPlaying] = useState(false);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorderState = useAudioRecorderState(recorder, 250);
+  const [recordingURI, setRecordingURI] = useState(mode === 'playback' && initialURI ? initialURI : null);
+  const player = useAudioPlayer(recordingURI ? { uri: recordingURI } : null);
+  const playerStatus = useAudioPlayerStatus(player);
   const [isRecording, setIsRecording] = useState(false);
 
-  // If initialURI is provided (for playback mode), use it and get duration
   useEffect(() => {
-    let tempSound;
-    async function loadDuration() {
-      if (mode === 'playback' && initialURI) {
-        setRecordingURI(initialURI);
-        try {
-          const { sound: loadedSound, status } = await Audio.Sound.createAsync(
-            { uri: initialURI },
-            { shouldPlay: false }
-          );
-          tempSound = loadedSound;
-          if (status && status.durationMillis) {
-            const formatted = milliSecondToHHMMSS(status.durationMillis);
-            setDuration(formatted);
-            setCurrent(formatted);
-          }
-        } catch (e) {
-          setDuration('00:00');
-          setCurrent('00:00');
-        } finally {
-          if (tempSound) await tempSound.unloadAsync();
-        }
-      }
-    }
-    loadDuration();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (mode === 'playback' && initialURI) setRecordingURI(initialURI);
   }, [mode, initialURI]);
 
+  // Back to the start once played to the end
   useEffect(() => {
-    return () => {
-      if (sound) sound.unloadAsync();
-      if (recording) recording.stopAndUnloadAsync();
-    };
-  }, []);
-
-  const onRecordingStatusUpdate = (status) => {
-    if (status.isRecording) {
-      setCurrent(milliSecondToHHMMSS(status.durationMillis));
+    if (playerStatus.didJustFinish) {
+      player.pause();
+      player.seekTo(0).catch(() => undefined);
     }
-  };
+  }, [playerStatus.didJustFinish]);
 
-  const onPlaybackStatusUpdate = (playbackStatus) => {
-    if (playbackStatus.didJustFinish) {
-      setPlaying(false);
-      setCurrent(duration); // Reset to duration after playback
-    } else {
-      setCurrent(milliSecondToHHMMSS(playbackStatus.positionMillis));
-    }
-  };
+  const playing = !!playerStatus.playing;
+  const duration = playerStatus.duration > 0 ? milliSecondToHHMMSS(playerStatus.duration * 1000) : '00:00';
+  const current = isRecording
+    ? milliSecondToHHMMSS(recorderState.durationMillis ?? 0)
+    : playing
+      ? milliSecondToHHMMSS((playerStatus.currentTime ?? 0) * 1000)
+      : recordingURI
+        ? duration
+        : '00:00';
 
   const startRecording = async () => {
     try {
-      await Audio.requestPermissionsAsync();
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
-      });
-      const rec = new Audio.Recording();
-      await rec.prepareToRecordAsync(Audio.RECORDING_OPTIONS_PRESET_HIGH_QUALITY);
-      rec.setOnRecordingStatusUpdate(onRecordingStatusUpdate);
-      await rec.startAsync();
-
-      
-      setRecording(rec);
-      setIsRecording(true);
-      setCurrent('00:00');
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) return;
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
       setRecordingURI(null);
-      setDuration('00:00');
+      setIsRecording(true);
     } catch (err) {
       console.error('Failed to start recording', err);
     }
@@ -104,26 +78,14 @@ const RecordingCard = ({ onRecordingSaved, mode = 'full', initialURI }) => {
 
   const stopRecording = async () => {
     try {
-      await recording.stopAndUnloadAsync();
-      const uri = recording.getURI();
-      console.log(uri);
-      
-      setRecordingURI(uri);
+      await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+      const uri = recorder.uri;
       setIsRecording(false);
-      setRecording(null);
+      setRecordingURI(uri);
       if (onRecordingSaved) onRecordingSaved(uri);
-      // Get duration of the new recording
-      const { sound: loadedSound, status } = await Audio.Sound.createAsync(
-        { uri },
-        { shouldPlay: false }
-      );
-      if (status && status.durationMillis) {
-        const formatted = milliSecondToHHMMSS(status.durationMillis);
-        setDuration(formatted);
-        setCurrent(formatted);
-      }
-      await loadedSound.unloadAsync();
     } catch (err) {
+      setIsRecording(false);
       console.error('Failed to stop recording', err);
     }
   };
@@ -131,40 +93,21 @@ const RecordingCard = ({ onRecordingSaved, mode = 'full', initialURI }) => {
   const playRecording = async () => {
     if (!recordingURI) return;
     try {
-      if (sound) {
-        await sound.unloadAsync();
-        setSound(null);
-      }
-      const { sound: newSound } = await Audio.Sound.createAsync(
-        { uri: recordingURI },
-        { shouldPlay: true },
-        onPlaybackStatusUpdate
-      );
-      setSound(newSound);
-      setPlaying(true);
-      setCurrent('00:00');
-      await newSound.playAsync();
+      if (playerStatus.duration > 0 && playerStatus.currentTime >= playerStatus.duration) await player.seekTo(0);
+      player.play();
     } catch (err) {
       console.error('Failed to play recording', err);
     }
   };
 
   const pausePlayback = async () => {
-    if (sound) {
-      await sound.stopAsync();
-      setPlaying(false);
-      setCurrent(duration); // Show duration when paused
-    }
+    player.pause();
+    await player.seekTo(0).catch(() => undefined);
   };
 
   const deleteRecording = async () => {
-    if (sound) {
-      await sound.unloadAsync();
-      setSound(null);
-    }
+    player.pause();
     setRecordingURI(null);
-    setCurrent('00:00');
-    setDuration('00:00');
     onRecordingSaved(null);
   };
 

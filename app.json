@@ -22,7 +22,7 @@
       "bundleIdentifier": "com.setcobj.grmapp"
     },
     "android": {
-      "versionCode": 25,
+      "versionCode": 26,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -62,7 +62,7 @@
       "expo-location",
       "expo-image-picker",
       [
-        "expo-av",
+        "expo-audio",
         {
           "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone."
         }
@@ -77,7 +77,8 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "enableMinifyInReleaseBuilds": false
           },
           "ios": {
             "infoPlist": {
@@ -87,7 +88,10 @@
             }
           }
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {
@@ -95,7 +99,6 @@
       },
       "activityLog": true
     },
-    "newArchEnabled": true,
     "userInterfaceStyle": "light"
   }
 }

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import notifee from '@notifee/react-native';
+import * as Notifications from 'expo-notifications';
 import request from '../utils/request';
 import {
   clearAttention,
@@ -12,20 +12,21 @@ import {
 const mockIssues: any[] = [];
 const mockStatuses: any[] = [{ id: '2', _raw: { final_status: true } }];
 
-jest.mock('@notifee/react-native', () => ({
-  __esModule: true,
-  default: {
-    requestPermission: jest.fn(async () => ({ authorizationStatus: 1 })),
-    createChannel: jest.fn(async () => 'emgp-reminders'),
-    getTriggerNotificationIds: jest.fn(async () => ['emgp-due_today-2026-01-01', 'other-app']),
-    cancelTriggerNotification: jest.fn(async () => undefined),
-    createTriggerNotification: jest.fn(async () => undefined),
-    displayNotification: jest.fn(async () => undefined),
-    cancelAllNotifications: jest.fn(async () => undefined),
-  },
+jest.mock('expo-notifications', () => ({
+  getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  setNotificationHandler: jest.fn(),
+  getAllScheduledNotificationsAsync: jest.fn(async () => [
+    { identifier: 'emgp-due_today-2026-01-01' },
+    { identifier: 'other-app' },
+  ]),
+  cancelScheduledNotificationAsync: jest.fn(async () => undefined),
+  scheduleNotificationAsync: jest.fn(async () => 'id'),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => undefined),
+  dismissAllNotificationsAsync: jest.fn(async () => undefined),
   AndroidImportance: { HIGH: 4 },
-  AuthorizationStatus: { DENIED: 0, AUTHORIZED: 1 },
-  TriggerType: { TIMESTAMP: 0 },
+  SchedulableTriggerInputTypes: { DATE: 'date' },
 }));
 jest.mock('../utils/request', () => ({ __esModule: true, default: jest.fn(), client: {} }));
 jest.mock('../store/ducks/authentication.duck', () => ({ getSessionData: async () => ({ user_id: 7 }) }));
@@ -49,7 +50,28 @@ jest.mock('../utils/storageManager', () => ({
 }));
 
 const mockedRequest = request as unknown as jest.Mock;
-const n = notifee as any;
+const N = Notifications as any;
+/** Notifications shown at once / planned at a date, as { id, title, body } */
+const callsOf = (planned: boolean) =>
+  N.scheduleNotificationAsync.mock.calls
+    .filter((c: any[]) => (c[0].trigger?.type === 'date') === planned)
+    .map((c: any[]) => [{ id: c[0].identifier, ...c[0].content }]);
+const n = {
+  get displayNotification() {
+    const calls = callsOf(false);
+    return Object.assign(jest.fn(), { mock: { calls } }, { _count: calls.length });
+  },
+  get createTriggerNotification() {
+    return { mock: { calls: callsOf(true) } };
+  },
+  get cancelTriggerNotification() {
+    return N.cancelScheduledNotificationAsync;
+  },
+  get cancelAllNotifications() {
+    return N.cancelAllScheduledNotificationsAsync;
+  },
+};
+const shownCount = () => callsOf(false).length;
 const me = { id: 7 };
 const inDays = (days: number) => {
   const d = new Date();
@@ -68,18 +90,18 @@ beforeEach(async () => {
 it('does not notify what is already on the phone at the first start, then notifies news once', async () => {
   mockIssues.push({ id: 'old', status: { id: '1' }, assignee: me });
   await refreshAttention();
-  expect(n.displayNotification).not.toHaveBeenCalled();
+  expect(shownCount()).toBe(0);
   expect(getAttentionState().attention.newlyReceived).toEqual([]);
 
   mockIssues.push({ id: 'new', status: { id: '1' }, assignee: me });
   await refreshAttention();
-  expect(n.displayNotification).toHaveBeenCalledTimes(1);
+  expect(shownCount()).toBe(1);
   expect(n.displayNotification.mock.calls[0][0]).toMatchObject({ title: 'notif_received_title', body: 'notif_received_body:1' });
   expect(getAttentionState().attention.newlyReceived.map((i: any) => i.id)).toEqual(['new']);
 
   // Notified once only, still listed until seen
   await refreshAttention();
-  expect(n.displayNotification).toHaveBeenCalledTimes(1);
+  expect(shownCount()).toBe(1);
   await markSeen(['r:new:']);
   expect(getAttentionState().attention.newlyReceived).toEqual([]);
 });

@@ -7,10 +7,10 @@
  * - the reminders sent from "Committee follow-up" are fetched from the server when online and
  *   kept for offline display.
  * Notifications only give counts, never the content of an issue or of a reminder.
- * No third-party service: local notifications only (no Firebase).
+ * No third-party service: local notifications only (no Firebase, expo-notifications without push).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import notifee, { AndroidImportance, AuthorizationStatus, TriggerType } from '@notifee/react-native';
+import * as Notifications from 'expo-notifications';
 import { TABLE_NAMES } from '../migrations/tableName';
 import { IssueLocalRepository } from '../repositories/local/issues/IssueLocalRepository';
 import { getSessionData } from '../store/ducks/authentication.duck';
@@ -126,15 +126,26 @@ async function loadReminders(online: boolean): Promise<Reminder[]> {
 }
 
 async function ensureChannel(): Promise<boolean> {
-  const settings = await notifee.requestPermission();
-  if (settings.authorizationStatus === AuthorizationStatus.DENIED) return false;
-  await notifee.createChannel({
-    id: CHANNEL_ID,
+  const current = await Notifications.getPermissionsAsync();
+  const settings = current.granted || !current.canAskAgain ? current : await Notifications.requestPermissionsAsync();
+  if (!settings.granted) return false;
+  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: i18n.t('notification_channel_name'),
-    importance: AndroidImportance.HIGH,
+    importance: Notifications.AndroidImportance.HIGH,
+    lightColor: '#24c38b',
   });
   return true;
 }
+
+/** Shown also when the app is open (as before): the "To handle" count changes on screen too. */
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
 
 function plannedText(planned: PlannedNotification): { title: string; body: string } {
   if (planned.kind === 'unsent') {
@@ -145,30 +156,28 @@ function plannedText(planned: PlannedNotification): { title: string; body: strin
 }
 
 async function programNotifications(planned: PlannedNotification[]) {
-  const existing = await notifee.getTriggerNotificationIds();
+  const existing = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
-    existing.filter((id) => id.startsWith(PLANNED_PREFIX)).map((id) => notifee.cancelTriggerNotification(id))
+    existing
+      .map((request) => request.identifier)
+      .filter((id) => id.startsWith(PLANNED_PREFIX))
+      .map((id) => Notifications.cancelScheduledNotificationAsync(id))
   );
   for (const item of planned) {
-    await notifee.createTriggerNotification(
-      {
-        id: item.id,
-        ...plannedText(item),
-        data: { screen: 'Attention' },
-        android: { channelId: CHANNEL_ID, pressAction: { id: 'default' }, smallIcon: 'ic_stat_emgp', color: '#24c38b' },
-      },
-      { type: TriggerType.TIMESTAMP, timestamp: item.at }
-    );
+    await Notifications.scheduleNotificationAsync({
+      identifier: item.id,
+      content: { ...plannedText(item), data: { screen: 'Attention' }, color: '#24c38b' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: item.at, channelId: CHANNEL_ID },
+    });
   }
 }
 
 async function notifyNow(id: string, title: string, body: string) {
-  await notifee.displayNotification({
-    id,
-    title,
-    body,
-    data: { screen: 'Attention' },
-    android: { channelId: CHANNEL_ID, pressAction: { id: 'default' }, smallIcon: 'ic_stat_emgp', color: '#24c38b' },
+  await Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: { title, body, data: { screen: 'Attention' }, color: '#24c38b' },
+    // Shown at once, on the eMGP channel
+    trigger: { channelId: CHANNEL_ID },
   });
 }
 
@@ -269,7 +278,8 @@ export async function markRemindersRead(ids: number[]) {
 export async function clearAttention() {
   await AsyncStorage.multiRemove(Object.values(ATTENTION_STORAGE_KEYS));
   try {
-    await notifee.cancelAllNotifications();
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    await Notifications.dismissAllNotificationsAsync();
   } catch {
     // Notifications not available
   }

@@ -4,7 +4,6 @@ import { colors } from '../../../../utils/colors';
 import { Button, IconButton } from "react-native-paper";
 const { width  } = Dimensions.get("screen");
 import { i18n } from "../../../../translations/i18n";
-import { Audio } from "expo-av";
 import { useState } from "react";
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
