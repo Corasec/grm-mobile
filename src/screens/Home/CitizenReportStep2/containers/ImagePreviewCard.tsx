@@ -10,9 +10,12 @@ import {
   View,
 } from 'react-native';
 import { colors } from '../../../../utils/colors';
+import ImageViewer from '../../../../components/ImageViewer/ImageViewer';
 
 const ImagePreviewCard = ({ uri, onRemove, id, showRemove = true, onRetry }) => {
   const [error, setError] = useState<NativeSyntheticEvent<ImageErrorEventData>>();
+  // Tapped: the photo opens full screen, it can be enlarged there
+  const [enlarged, setEnlarged] = useState(false);
 
   const onRetryPress = () => {
     setError(null);
@@ -32,9 +35,10 @@ const ImagePreviewCard = ({ uri, onRemove, id, showRemove = true, onRetry }) => 
   }, []);
 
   if (!uri) return null;
-  console.log('imagrePreviewCard.tsx - url', uri);
   return (
     <>
+      <ImageViewer uri={uri} visible={enlarged} onClose={() => setEnlarged(false)} />
+      <TouchableOpacity activeOpacity={0.8} onPress={() => setEnlarged(true)} testID="image-preview-open">
       <ImageBackground
         key={id}
         source={{ uri }}
@@ -49,6 +53,7 @@ const ImagePreviewCard = ({ uri, onRemove, id, showRemove = true, onRetry }) => 
           </TouchableOpacity>
         )}
       </ImageBackground>
+      </TouchableOpacity>
       {/* 
       {error && (
         <>

@@ -14,6 +14,7 @@ import { i18n } from '../../../../translations/i18n';
 import { Button, Dialog, Paragraph, Portal, Divider } from 'react-native-paper';
 import { colors } from '../../../../utils/colors';
 import ImagePreviewCard from '../../CitizenReportStep2/containers/ImagePreviewCard';
+import ImageViewer from '../../../../components/ImageViewer/ImageViewer';
 import { useIssueComments } from '../../../../hooks/issues/useIssueComments';
 import { useDispatch, useSelector } from 'react-redux';
 import RecordingCard from '../../GRM/components/RecordingCard';
@@ -87,6 +88,9 @@ function Content({ issue }) {
     [hasMore, loadingMore, loading, loadMore]
   );
 
+  // Photo tapped in the history: shown full screen, it can be enlarged there
+  const [enlargedUri, setEnlargedUri] = useState<string | null>(null);
+
   // Thumbnails of the photos, icons for recordings and documents
   const renderStepFiles = (files) => {
     if (!files.length) return null;
@@ -111,7 +115,9 @@ function Content({ issue }) {
               }}
             >
               {!audio && uri ? (
-                <Image source={{ uri }} style={{ width: 56, height: 56 }} resizeMode="cover" />
+                <TouchableOpacity onPress={() => setEnlargedUri(uri)} testID="history-photo">
+                  <Image source={{ uri }} style={{ width: 56, height: 56 }} resizeMode="cover" />
+                </TouchableOpacity>
               ) : (
                 <FontAwesome name={audio ? 'microphone' : 'file'} size={22} color={colors.primary} />
               )}
@@ -178,6 +184,7 @@ function Content({ issue }) {
   //Modal, Messages List and Comment Input
   return (
     <View style={styles.container}>
+      <ImageViewer uri={enlargedUri} visible={!!enlargedUri} onClose={() => setEnlargedUri(null)} />
       <Portal>
         <Dialog visible={showDialog} onDismiss={_hideDialog}>
           <Dialog.Title>{selected ? historyAuthor(selected) : ''}</Dialog.Title>
