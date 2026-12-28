@@ -302,6 +302,12 @@ export class SyncService {
   // --- 1. Reception --------------------------------------------------------------------------
 
   private async pull(database: Database, lastPulledAt: number | null) {
+    // Lists of issues not registered (should not happen): nothing received, and the date of the
+    // last reception does not move (it moved before, so the next receptions missed changes)
+    if (!this.syncables.some((syncable) => ISSUE_LIST_TABLES.includes(syncable.tableName))) {
+      logActivity('sync', 'reception skipped: lists not registered');
+      return { changes: {} as SyncDatabaseChangeSet, timestamp: lastPulledAt ?? FIRST_RECEPTION_INCOMPLETE };
+    }
     if (!this.syncEndpointMissing) {
       const answer = await this.pullInOneRequest(database, lastPulledAt);
       if (answer) return answer;

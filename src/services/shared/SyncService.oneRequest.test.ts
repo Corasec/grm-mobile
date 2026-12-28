@@ -126,6 +126,26 @@ describe('reception in one request', () => {
     expect(referenceReads).toBe(2);
   });
 
+  it('lists no longer registered: nothing asked and the date of the last reception does not move', async () => {
+    mockRequest.mockResolvedValueOnce(answer({ issues: [{ id: 51, title: 'Puits' }], issue_ids: [51] }));
+    const sync = service();
+    await sync.syncAll();
+
+    sync.removeAll(); // as the error screen did when the app was mounted again
+    await sync.syncAll();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(legacyReads).toBe(0);
+
+    // Registered again: the reception goes on from the same date, nothing missed
+    const again = service();
+    (sync as any).syncables = (again as any).syncables;
+    (sync as any).childSyncables = (again as any).childSyncables;
+    mockRequest.mockResolvedValueOnce(answer({ issue_ids: [51] }));
+    await sync.syncAll();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(mockRequest.mock.calls[1][0].params.get('since')).toBe('2026-12-28T09:00:00.000Z');
+  });
+
   it('pages: asked one after the other until the last one', async () => {
     mockRequest
       .mockResolvedValueOnce(answer({ more: true, issues: [{ id: 1, title: 'a' }], next: { since: '2026-12-28T08:00:00Z', after_id: 1 } }))
