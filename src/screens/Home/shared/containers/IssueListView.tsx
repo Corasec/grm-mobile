@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   FlatList,
@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { syncServiceInstance } from '../../../../services/shared/SyncService';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ToggleButton } from 'react-native-paper';
 import { colors } from '../../../../utils/colors';
@@ -21,6 +21,19 @@ import { Issue } from '../../../../models/issues/Issue';
 import { IssueStatus } from '../../../../models/issues/IssueStatus';
 import { hasAssignee } from '../../../../utils/reportedIssues';
 import { pendingUploadText } from '../../../../utils/syncRefusals';
+import {
+  closedStatusIds,
+  DEFAULT_ISSUE_ORDER,
+  IssueOrderMode,
+  latestChildTimes,
+  loadIssueOrder,
+  orderIssues,
+  saveIssueOrder,
+} from '../../../../utils/issueOrder';
+import { databaseServiceInstance } from '../../../../utils/storageManager';
+import { TABLE_NAMES } from '../../../../migrations/tableName';
+
+const ORDER_MODES: IssueOrderMode[] = ['activity', 'intake'];
 
 function IssueListView({
   fetchMoreAssigneeIssueList,
@@ -63,11 +76,25 @@ function IssueListView({
   const issuesListRef = useRef(null);
   const [issueListHeight, setIssueListHeight] = useState(0);
 
-  const sortByUpdatedDateDesc = (data) => {
-    return data.sort(function (a, b) {
-      return new Date(b.updated_date) - new Date(a.updated_date);
-    });
+  // Order of the lists (utils/issueOrder): to handle first, resolved/rejected at the bottom
+  const [order, setOrder] = useState<IssueOrderMode>(DEFAULT_ISSUE_ORDER);
+  const [childTimes, setChildTimes] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    loadIssueOrder().then(setOrder);
+  }, []);
+  const chooseOrder = (mode: IssueOrderMode) => {
+    setOrder(mode);
+    saveIssueOrder(mode);
+    issuesListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
   };
+  const refreshChildTimes = useCallback(() => {
+    latestChildTimes(databaseServiceInstance.database, [TABLE_NAMES.issueComment, TABLE_NAMES.issueAttachment])
+      .then(setChildTimes)
+      .catch(() => undefined);
+  }, []);
+  // Back on the lists (after a step, a comment...) and when the lists change
+  useFocusEffect(refreshChildTimes);
+  useEffect(refreshChildTimes, [assigneeIssueList, reporterIssueList]);
 
   useEffect(() => {
     if (issuesListRef.current) setIsListReady(true);
@@ -106,7 +133,6 @@ function IssueListView({
               )
           ),
         ] : []
-        filteredIssues = sortByUpdatedDateDesc(filteredIssues);
         break;
       default:
         filteredIssues = displayedIssues.map((issue) => issue);
@@ -221,7 +247,31 @@ function IssueListView({
     );
   };
 
-  const renderHeader = () => <ListHeader status={status} />;
+  const orderedIssues = useMemo(
+    () => orderIssues(displayedIssues, { mode: order, closed: closedStatusIds(statuses), childTimes }),
+    [displayedIssues, order, statuses, childTimes]
+  );
+
+  const renderHeader = () => (
+    <View>
+      <ListHeader status={status} />
+      <View style={styles.orderRow} testID="issue-order">
+        <Text style={styles.orderLabel}>{i18n.t('order_label')}</Text>
+        {ORDER_MODES.map((mode) => (
+          <TouchableOpacity
+            key={mode}
+            testID={`issue-order-${mode}`}
+            onPress={() => chooseOrder(mode)}
+            style={[styles.orderChip, order === mode && styles.orderChipSelected]}
+          >
+            <Text style={[styles.orderChipText, order === mode && styles.orderChipTextSelected]}>
+              {i18n.t(`order_${mode}`)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
 
       return (
         <View style={{ flex: 1 }}>
@@ -262,7 +312,7 @@ function IssueListView({
           <FlatList
             ref={issuesListRef}
             style={{ flex: 1 }}
-            data={displayedIssues}
+            data={orderedIssues}
             ListEmptyComponent={renderEmpty}
             renderItem={renderItem}
             ListHeaderComponent={renderHeader}
@@ -275,13 +325,13 @@ function IssueListView({
                 />
               )
             }
-            keyExtractor={(item, index) => String(index)}
+            keyExtractor={(item, index) => String(item?.id ?? index)}
             // Pull down: synchronise now (sends what waits, receives assignments); the lists
             // reload after the synchronisation (useIssue)
             refreshing={refreshing}
             onRefresh={onRefresh}
             bounces={true}
-            extraData={selectedId}
+            extraData={[selectedId, order]}
             onEndReached={(info) => {
               if (displayedIssues.length > 0 && issueListHeight > 0 && issueListLoading == false) {
                 if (status == 'assigned') {
@@ -344,6 +394,26 @@ const styles = StyleSheet.create({
     textAlign: 'left',
     color: '#707070',
   },
+  orderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    paddingHorizontal: 15,
+    paddingTop: 8,
+  },
+  orderLabel: { fontSize: 12, color: colors.secondary, marginRight: 8 },
+  orderChip: {
+    borderWidth: 1,
+    borderColor: colors.lightgray,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginRight: 6,
+    marginVertical: 2,
+  },
+  orderChipSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
+  orderChipText: { fontSize: 12, color: colors.secondary },
+  orderChipTextSelected: { color: colors.white, fontWeight: 'bold' },
   emptyContainer: {
     flex: 1,
     alignItems: 'center',

@@ -9,6 +9,7 @@ import { removeDuplicatesOptimized } from '../../utils/utils';
 import { Q } from '@nozbe/watermelondb';
 import { syncServiceInstance } from '../../services/shared/SyncService';
 import { isReportedBy, mergeUnsentReportedIssues } from '../../utils/reportedIssues';
+import { screensReadThePhone } from '../../services/shared/readMode';
 
 const PAGE_SIZE = 20
 const INITIAL_PREV_PAGE = 0
@@ -128,9 +129,13 @@ export function useIssue(fetchIssues: boolean = true)  {
     setResolvedOfflinePaginationHasStarted(false);
   };
 
+  // The phone holds every issue followed: the whole list is read at once (no pages), so that the
+  // order chosen on screen (utils/issueOrder) covers all of it. Otherwise pages of the server.
+  const wholeListOnPhone = (term: string | null) => !term && screensReadThePhone();
+
   const loadAssigneeList = async (term: string | null = null): Promise<Issue[]> => {
     const issuesList =
-      (await IssueService.fetchIssueList('assignee', false, [Q.where('assignee', Q.notEq('null'))], term)) ?? [];
+      (await IssueService.fetchIssueList('assignee', wholeListOnPhone(term), [Q.where('assignee', Q.notEq('null'))], term)) ?? [];
     return issuesList.filter((issue) =>
       issue.assignee
         ? session.user_id == issue?.assignee?.id || session.user_id == issue.assignee
@@ -140,7 +145,7 @@ export function useIssue(fetchIssues: boolean = true)  {
 
   // Server list (or phone list offline) + the issues recorded on the phone and not sent yet
   const loadReporterList = async (term: string | null = null): Promise<Issue[]> => {
-    const issuesList = (await IssueService.fetchIssueList('reporter', false, null, term)) ?? [];
+    const issuesList = (await IssueService.fetchIssueList('reporter', wholeListOnPhone(term), null, term)) ?? [];
     const own = issuesList.filter((issue) => isReportedBy(issue, session.user_id));
     if (term) return own;
     return mergeUnsentReportedIssues(own, await IssueService.fetchUnsentLocalIssues(), session.user_id);
@@ -210,7 +215,7 @@ export function useIssue(fetchIssues: boolean = true)  {
   }
 
   const fetchMoreReporterIssuesList = async (completeList?: Issue[]) => {
-    if (endOfReportedListReached) {
+    if (endOfReportedListReached || wholeListOnPhone(searchTerm)) {
       return;
     }
 
@@ -312,7 +317,7 @@ export function useIssue(fetchIssues: boolean = true)  {
   };
 
   const fetchMoreAssigneeIssuesList = async (completeList?: Issue[]) => {
-    if (endOfAssigneeListReached) {
+    if (endOfAssigneeListReached || wholeListOnPhone(searchTerm)) {
       return;
     }
 

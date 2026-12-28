@@ -12,7 +12,10 @@ jest.mock('../../../../services/shared/SyncService', () => ({
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
+
+jest.mock('../../../../utils/storageManager', () => ({ databaseServiceInstance: { database: null } }));
 
 jest.mock('../../../../translations/i18n', () => ({
   i18n: {
@@ -216,5 +219,28 @@ describe('IssueListView', () => {
     const tree = render({ ...defaultProps, reporterIssueList });
     const marker = tree.root.findAllByProps({ testID: 'issue-pending-upload' }).filter((n) => typeof n.type === 'string')[0];
     expect(marker.props.children).toBe('Refused: Lieu interdit');
+  });
+
+  it('lists the issues to handle first, the closed ones at the bottom, by last activity then by intake date', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage');
+    await AsyncStorage.clear();
+    const reporterIssueList = [
+      makeIssue({ id: 'closed', status: statuses[1], intake_date: '2025-03-01', updated_date: '2025-03-02' }),
+      makeIssue({ id: 'old-worked', intake_date: '2025-01-01', updated_date: '2025-03-10' }),
+      makeIssue({ id: 'new', intake_date: '2025-02-01', updated_date: '2025-02-01' }),
+      makeIssue({ id: 'rejected', status: statuses[2], intake_date: '2025-01-05', updated_date: '2025-01-05' }),
+    ];
+    let tree;
+    await act(async () => {
+      tree = renderer.create(<IssueListView {...defaultProps} reporterIssueList={reporterIssueList} />);
+    });
+    const ids = () => tree.root.findByProps({ bounces: true }).props.data.map((i) => i.id);
+    expect(ids()).toEqual(['old-worked', 'new', 'closed', 'rejected']);
+
+    await act(async () => {
+      tree.root.findAllByProps({ testID: 'issue-order-intake' })[0].props.onPress();
+    });
+    expect(ids()).toEqual(['new', 'old-worked', 'closed', 'rejected']);
+    expect(await AsyncStorage.getItem('issue-list-order')).toBe('intake');
   });
 });

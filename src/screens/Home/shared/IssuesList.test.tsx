@@ -17,6 +17,7 @@ jest.mock('../../../services/shared/SyncService', () => ({
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
 
 jest.mock('react-redux', () => ({
