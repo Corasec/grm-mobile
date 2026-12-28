@@ -1,6 +1,7 @@
 import axios from "axios";
 import config from "../../config";
 import { appVersion } from "./appVersion";
+import { deviceModel, deviceOs } from "./deviceInfo";
 import { isAppVersionObsolete, isSessionRejected, notifySessionRejected } from "./session";
 import { cleanUrl, logActivity } from "./activityLog";
 
@@ -59,6 +60,9 @@ client.interceptors.response.use(
 
 const request = ({ ...options }) => {
   client.defaults.headers.common["App-Version"] = appVersion;
+  client.defaults.headers.common["Device-Os"] = deviceOs();
+  const model = deviceModel();
+  if (model) client.defaults.headers.common["Device-Model"] = model;
   const onSuccess = (response) => response;
   const onError = (error) => {
 
