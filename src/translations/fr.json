@@ -335,5 +335,22 @@
   "sync_refused_issue": "Plainte {{code}} refusée par le serveur : {{message}}. Elle reste sur le téléphone.",
   "sync_refused_update": "Action sur la plainte {{code}} refusée par le serveur : {{message}}. La version du serveur a été rétablie.",
   "sync_refused_step": "Une étape n'a pas été acceptée par le serveur : {{message}}",
-  "issue_refused_by_server": "Refusée par le serveur : {{message}}"
+  "issue_refused_by_server": "Refusée par le serveur : {{message}}",
+  "field_intake_date": "Date de réception",
+  "field_contact_medium": "Moyen de contact",
+  "field_contact_method": "Canal de contact",
+  "field_contact_information": "Contact du plaignant",
+  "field_reporter": "Auteur",
+  "field_administrative_region": "Lieu",
+  "field_category": "Catégorie",
+  "field_issue_type": "Type",
+  "field_issue_sub_type": "Sous-type",
+  "field_citizen": "Plaignant",
+  "field_status": "Statut",
+  "field_tracking_code": "Numéro de suivi",
+  "field_description": "Description",
+  "field_component": "Composante",
+  "field_sub_component": "Sous-composante",
+  "field_comment": "Étape",
+  "field_file": "Fichier"
 }

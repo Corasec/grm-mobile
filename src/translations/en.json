@@ -267,5 +267,22 @@
   "sync_refused_issue": "Issue {{code}} refused by the server: {{message}}. It stays on the phone.",
   "sync_refused_update": "Action on issue {{code}} refused by the server: {{message}}. The server version was restored.",
   "sync_refused_step": "A step was not accepted by the server: {{message}}",
-  "issue_refused_by_server": "Refused by the server: {{message}}"
+  "issue_refused_by_server": "Refused by the server: {{message}}",
+  "field_intake_date": "Intake date",
+  "field_contact_medium": "Contact medium",
+  "field_contact_method": "Contact channel",
+  "field_contact_information": "Complainant contact",
+  "field_reporter": "Reporter",
+  "field_administrative_region": "Location",
+  "field_category": "Category",
+  "field_issue_type": "Type",
+  "field_issue_sub_type": "Sub-type",
+  "field_citizen": "Complainant",
+  "field_status": "Status",
+  "field_tracking_code": "Tracking code",
+  "field_description": "Description",
+  "field_component": "Component",
+  "field_sub_component": "Sub-component",
+  "field_comment": "Step",
+  "field_file": "File"
 }

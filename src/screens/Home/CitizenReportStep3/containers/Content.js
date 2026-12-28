@@ -93,11 +93,12 @@ function Content({ issue, session, profile }) {
       updated_date: new Date().toISOString(),
       resolution_days: 0,
       resolution_date: '',
-      intake_date: issue.date,
+      // Date skipped at step 2: received today
+      intake_date: issue.date ?? new Date().toISOString(),
       ongoing_issue: issue.ongoingEvent,
       comments: [],
       contact_method: issue.methodOfContact,
-      contact_information: issue.contactInfo,
+      contact_information: issue.contactInfo ?? '',
     };
 
     setSubmitting(true);

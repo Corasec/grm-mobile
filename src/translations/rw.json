@@ -253,5 +253,22 @@
   "sync_refused_issue": "Ikirego {{code}} cyanzwe na seriveri: {{message}}. Kigumye kuri telefone.",
   "sync_refused_update": "Igikorwa ku kirego {{code}} cyanzwe na seriveri: {{message}}. Verisiyo ya seriveri yagaruwe.",
   "sync_refused_step": "Intambwe ntiyemewe na seriveri: {{message}}",
-  "issue_refused_by_server": "Cyanzwe na seriveri: {{message}}"
+  "issue_refused_by_server": "Cyanzwe na seriveri: {{message}}",
+  "field_intake_date": "Itariki yakiriweho",
+  "field_contact_medium": "Uburyo bwo kuvugana",
+  "field_contact_method": "Inzira yo kuvugana",
+  "field_contact_information": "Aho uwatanze ikirego aboneka",
+  "field_reporter": "Uwatanze raporo",
+  "field_administrative_region": "Ahantu",
+  "field_category": "Icyiciro",
+  "field_issue_type": "Ubwoko",
+  "field_issue_sub_type": "Ubwoko buto",
+  "field_citizen": "Uwatanze ikirego",
+  "field_status": "Imiterere",
+  "field_tracking_code": "Nomero yo gukurikirana",
+  "field_description": "Ibisobanuro",
+  "field_component": "Igice",
+  "field_sub_component": "Igice gito",
+  "field_comment": "Intambwe",
+  "field_file": "Dosiye"
 }

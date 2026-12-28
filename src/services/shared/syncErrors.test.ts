@@ -1,4 +1,4 @@
-import { isRefusedByServer, isServerId, refusalMessage } from './syncErrors';
+import { isRefusedByServer, isServerId, refusalMessage, refusedField } from './syncErrors';
 
 describe('syncErrors', () => {
   it('tells server ids from ids made on the phone', () => {
@@ -24,5 +24,11 @@ describe('syncErrors', () => {
     expect(refusalMessage({ response: { status: 403, data: { detail: 'Closed issue' } } })).toBe('Closed issue');
     expect(refusalMessage({ response: { status: 400, data: { tracking_code: ['Already exists'] } } })).toBe('Already exists');
     expect(refusalMessage({ response: { status: 404 } })).toBe('HTTP 404');
+  });
+
+  it('names the field the server complains about', () => {
+    expect(refusedField({ response: { status: 400, data: { message: 'Validation failed', errors: { intake_date: ['Ce champ ne peut être nul.'] } } } })).toBe('intake_date');
+    expect(refusedField({ response: { status: 403, data: { detail: 'Closed issue' } } })).toBeNull();
+    expect(refusedField({ message: 'Network Error' })).toBeNull();
   });
 });

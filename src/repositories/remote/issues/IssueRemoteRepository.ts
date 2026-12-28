@@ -154,7 +154,9 @@ export class IssueRemoteRepository extends BaseRemoteRepository<Issue> {
       issue_type: item.issue_type ? (item.issue_type.id ?? item.issue_type) : null,
       issue_sub_type: item.issue_sub_type ? (item.issue_sub_type.id ?? item.issue_sub_type) : null,
       issue_location: item.issue_location_id,
-      intake_date: item.intake_date,
+      // Never left out (the server refuses an issue for a missing field): date skipped = received
+      // when it was recorded on the phone
+      intake_date: item.intake_date || item.created_date || new Date().toISOString(),
       administrative_region: item.administrative_region
         ? (item.administrative_region.id ?? item.administrative_region)
         : null,
@@ -163,11 +165,12 @@ export class IssueRemoteRepository extends BaseRemoteRepository<Issue> {
       citizen: citizenToBackend(item.citizen),
       component: item.component ? (item.component.id ?? item.component) : null,
       sub_component: item.sub_component ? (item.sub_component.id ?? item.sub_component) : null,
-      contact_medium: item.contact_medium,
-      contact_method: item.contact_method,
-      contact_information: item.contact_information,
+      contact_medium: item.contact_medium || null,
+      contact_method: item.contact_method || null,
+      contact_information: item.contact_information ?? '',
       ongoing_issue: item.ongoing_issue,
       tracking_code: item.tracking_code,
+      location_description: item.location_description ?? '',
       // Sent again (answer lost, synchronisation retried): the server answers with the issue it
       // already has instead of refusing the code
       return_existing: true,

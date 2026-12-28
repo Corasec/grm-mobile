@@ -6,7 +6,7 @@ import { TABLE_NAMES } from '../../migrations/tableName';
 import { Syncable } from './types';
 import { databaseServiceInstance } from '../../utils/storageManager';
 import schema from '../../migrations/appSchema';
-import { isRefusedByServer, isServerId, refusalMessage } from './syncErrors';
+import { isRefusedByServer, isServerId, refusalMessage, refusedField } from './syncErrors';
 
 // Local database schema version, shown with the app version for support.
 export const DB_VERSION = schema.version;
@@ -23,6 +23,8 @@ export type SyncRefusal = {
   table: string;
   id: string;
   message: string;
+  /** Field the server complains about (null when it is not about one field). */
+  field?: string | null;
   /** created: still on the phone, sent again at each synchronisation. update: the server version was restored. */
   kind: 'created' | 'update';
   trackingCode?: string | null;
@@ -309,7 +311,7 @@ export class SyncService {
         } catch (error) {
           keep(TABLE_NAMES.issue, raw.id);
           if (isRefusedByServer(error)) {
-            refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'created', message: refusalMessage(error), trackingCode: raw.tracking_code });
+            refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'created', message: refusalMessage(error), field: refusedField(error), trackingCode: raw.tracking_code });
           }
         }
       }
@@ -324,7 +326,7 @@ export class SyncService {
           if (isRefusedByServer(error)) {
             // Refused for good (issue closed, no right...): the server version comes back
             toRestore.push(raw.id);
-            refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'update', message: refusalMessage(error), trackingCode: raw.tracking_code });
+            refusals.push({ table: TABLE_NAMES.issue, id: raw.id, kind: 'update', message: refusalMessage(error), field: refusedField(error), trackingCode: raw.tracking_code });
           } else {
             keep(TABLE_NAMES.issue, raw.id);
           }
@@ -349,7 +351,7 @@ export class SyncService {
         } catch (error) {
           keep(syncable.tableName, raw.id);
           if (isRefusedByServer(error)) {
-            refusals.push({ table: syncable.tableName, id: raw.id, kind: 'created', message: refusalMessage(error) });
+            refusals.push({ table: syncable.tableName, id: raw.id, kind: 'created', message: refusalMessage(error), field: refusedField(error) });
           }
         }
       }
