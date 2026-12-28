@@ -4,7 +4,6 @@ import { version } from '../../../package.json';
 import { Platform, View, StyleSheet, Pressable, Text } from "react-native";
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
-import posed from 'react-native-pose';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import WorkInProgress from './WorkInProgress';
@@ -35,7 +34,6 @@ import CitizenReportLocationStep from './CitizenReportLocationStep/CitizenReport
 import IssueActions from './IssueActions/IssueActions';
 import IssueHistory from './IssueHistory/IssueHistory';
 import Profile from './Profile/Profile';
-import { Icon } from "react-native-elements";
 import SearchBarGrm from './SearchBarGrm/SearchBarGrm';
 import Attention from './Attention';
 import { useAttention } from '../../hooks/useAttention';
@@ -43,13 +41,6 @@ import { markSeen } from '../../services/attentionService';
 import { closedKey, receivedKey } from '../../utils/attention';
 import { isIssueClosed } from '../../utils/issueStatus';
 
-const iconConfig = {
-  focused: {
-    x: 0,
-    transition: { type: 'tween', ease: 'linear' },
-  },
-  unfocused: { x: 0 },
-};
 
 const customHeaderOptions = (label) => ({
   headerBackTitle: () => null,
@@ -84,7 +75,7 @@ function AttentionBell({ navigation }) {
       style={{ marginRight: 18 }}
       accessibilityLabel={i18n.t('attention_title')}
     >
-      <Icon type="ionicon" color={colors.primary} size={32} name="notifications-outline" />
+      <Ionicons color={colors.primary} size={32} name="notifications-outline" />
       {count > 0 && (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
@@ -102,8 +93,7 @@ const customHeaderRightIcon = ({ navigation }) => ({
           onPress={() => {
             navigation.navigate('SearchBarGrm')
           }}>
-          <Icon type="ionicon" color={colors.primary} size={35}
-                name={Platform.OS === "ios" ? "ios-search" : "search"}/>
+          <Ionicons color={colors.primary} size={35} name="search" />
         </Pressable>
       </View>
   )
@@ -138,8 +128,6 @@ const styles = StyleSheet.create({
 
 const Tab = createBottomTabNavigator();
 const TopTab = createMaterialTopTabNavigator();
-const AnimatedFeatherIcon = posed(Feather)(iconConfig);
-const AnimatedIonicons = posed(Ionicons)(iconConfig);
 
 const HomeStack = createStackNavigator();
 const ProfileStack = createStackNavigator();
@@ -377,8 +365,7 @@ function AppRootNavigator() {
           tabBarLabel: i18n.t('dashboard'),
           tabBarActiveTintColor: colors.primary,
           tabBarIcon: ({ focused, color, size }) => (
-            <AnimatedFeatherIcon
-              pose={focused ? 'focused' : 'unfocused'}
+            <Feather
               name="home"
               size={size}
               color={color}
@@ -394,8 +381,7 @@ function AppRootNavigator() {
           tabBarLabel: i18n.t('profile'),
           tabBarActiveTintColor: colors.primary,
           tabBarIcon: ({ focused, color, size }) => (
-            <AnimatedFeatherIcon
-              pose={focused ? 'focused' : 'unfocused'}
+            <Feather
               name="user"
               size={size}
               color={color}

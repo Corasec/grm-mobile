@@ -17,7 +17,7 @@ import ImagePreviewCard from '../../CitizenReportStep2/containers/ImagePreviewCa
 import { useIssueComments } from '../../../../hooks/issues/useIssueComments';
 import { useDispatch, useSelector } from 'react-redux';
 import RecordingCard from '../../GRM/components/RecordingCard';
-import { Icon } from 'react-native-elements';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { setNewCommentsFlag } from '../../../../store/ducks/global.duck';
 import { useIssueAttachments } from '../../../../hooks/issues/useIssueAttachments';
 import { filesOfStep, isAudioFile } from '../../../../utils/stepFiles';
@@ -113,7 +113,7 @@ function Content({ issue }) {
               {!audio && uri ? (
                 <Image source={{ uri }} style={{ width: 56, height: 56 }} resizeMode="cover" />
               ) : (
-                <Icon name={audio ? 'microphone' : 'file'} type="font-awesome" size={22} color={colors.primary} />
+                <FontAwesome name={audio ? 'microphone' : 'file'} size={22} color={colors.primary} />
               )}
             </View>
           );
@@ -271,13 +271,8 @@ function Content({ issue }) {
                   paddingHorizontal: 24,
                 }}
               >
-                <Icon
-                  type="ionicon"
-                  name={
-                    Platform.OS === 'ios'
-                      ? 'chatbubble-ellipses-outline'
-                      : 'chatbubble-ellipses-outline'
-                  }
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
                   size={48}
                   color={colors.primary}
                   style={{ marginBottom: 16 }}
