@@ -22,7 +22,7 @@
       "bundleIdentifier": "com.setcobj.grmapp"
     },
     "android": {
-      "versionCode": 34,
+      "versionCode": 35,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -99,7 +99,7 @@
       "eas": {
         "projectId": "504abdaf-f635-4f75-935c-5c96d4a482b8"
       },
-      "activityLog": true
+      "activityLog": false
     },
     "userInterfaceStyle": "light"
   }
