@@ -1,4 +1,5 @@
 import NetInfo, { NetInfoSubscription } from '@react-native-community/netinfo';
+import { logActivity } from './activityLog';
 import { issueCategorySyncable } from '../services/issues/IssueCategoryService';
 import { syncServiceInstance } from "../services/shared/SyncService";
 import { issueStatusSyncable } from "../services/issues/IssueStatusService";
@@ -16,7 +17,9 @@ import { issueCommentSyncable } from '../services/issues/IssueCommentService';
 let stableConnectionTimer: NodeJS.Timeout | null = null;
 let initialSyncListener: NetInfoSubscription | null = null;
 let watcherListener: NetInfoSubscription | null = null;
-const stableConnectionTimmer = 15 * 60 * 1000;
+/** The connection must hold this long before sending (avoids flickering networks). */
+const stableConnectionDelayMs = 3 * 1000;
+const RECONNECT_MIN_SYNC_AGE_MS = 60 * 1000;
 
 export function registerServices(): void {
   syncServiceInstance.removeAll();
@@ -34,25 +37,31 @@ export function registerServices(): void {
   syncServiceInstance.registerChildSyncables(issueCommentSyncable);
 }
 
+/**
+ * Connection back (after being offline): a few seconds later, if it held, what waits on the
+ * phone is sent and the lists are refreshed. The state of the phone can be wrong (see
+ * BaseService): this only speeds things up, the sending is retried on its own anyway.
+ */
 async function setupConnectionWatcher(): Promise<void> {
-  console.log('[Sync] Starting sync watcherListener');
   if (watcherListener) return;
-  console.log('[Sync] No sync watcherListener initialized');
+  let wasOffline = false;
   watcherListener = NetInfo.addEventListener((state) => {
-    if (state.isConnected) {
-      if (stableConnectionTimer !== null) return;
-      console.log('[Sync] Starting stable connection timer.');
-      stableConnectionTimer = setTimeout(async () => {
-        console.log('[Sync] Triggering sync after stable connection.');
-        await syncServiceInstance.syncAll();
-        
-      }, stableConnectionTimmer);
-
-    } else {
+    if (state.isConnected === false) {
+      wasOffline = true;
       if (stableConnectionTimer !== null) {
-        console.log('[Sync] Connection lost, cancelling stable connection timer.');
+        clearTimeout(stableConnectionTimer);
+        stableConnectionTimer = null;
       }
+      return;
     }
+    if (!state.isConnected || !wasOffline || stableConnectionTimer !== null) return;
+    stableConnectionTimer = setTimeout(() => {
+      stableConnectionTimer = null;
+      wasOffline = false;
+      logActivity('net', 'connection back: sending and refreshing');
+      syncServiceInstance.requestSend(0);
+      syncServiceInstance.syncIfOlderThan(RECONNECT_MIN_SYNC_AGE_MS).catch(() => undefined);
+    }, stableConnectionDelayMs);
   });
 }
 

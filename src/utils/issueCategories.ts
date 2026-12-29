@@ -37,3 +37,11 @@ export function normalizeParentId(value: unknown): string | null {
   }
   return String(value);
 }
+
+/**
+ * The only choice of a list, else null: a subtype, category or subcomponent alone under its parent
+ * is chosen by itself (e.g. "Request for information"), and so on down while there is one choice.
+ */
+export function onlyChoice<T>(items: T[] | null | undefined): T | null {
+  return items && items.length === 1 ? items[0] : null;
+}

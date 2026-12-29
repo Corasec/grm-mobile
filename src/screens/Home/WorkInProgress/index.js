@@ -12,7 +12,7 @@ export function WorkInProgress() {
       style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
     >
       <Text>Work in Progress </Text>
-      <Button color={"#24c38b"} onPress={() => dispatch(logout())}>
+      <Button textColor={"#24c38b"} onPress={() => dispatch(logout())}>
         {i18n.t('logout')}
       </Button>
     </SafeAreaView>

@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { View, ScrollView, Text, Dimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Button } from 'react-native-paper';
-import { useBackHandler } from '@react-native-community/hooks';
+import { useBackHandler } from '../../../../hooks/useBackHandler';
 import { i18n } from '../../../../translations/i18n';
 import { styles } from './Content.styles';
 import LockImage from '../../../../../assets/lock.svg';

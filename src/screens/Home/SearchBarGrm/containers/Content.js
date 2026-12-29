@@ -7,12 +7,8 @@ import { useIssue } from "../../../../hooks/issues/useIssue";
 function Content() {
    const [searchPhrase, setSearchPhrase] = useState(null);
   const [clicked, setClicked] = useState(false);
-  const {
-    assigneeIssueList,
-    reporterIssueList,
-    loading,
-    fetchTrackingCodeIssueList
-  } = useIssue();
+  const issueControls = useIssue();
+  const { assigneeIssueList, reporterIssueList, loading, fetchTrackingCodeIssueList } = issueControls;
 
   useEffect(() => {
     if (searchPhrase && searchPhrase.length > 3) {
@@ -29,7 +25,7 @@ function Content() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clicked]);
 
-  if (loading) return <ActivityIndicator style={[{ marginTop: 10 }]} />;
+  if (loading && (!assigneeIssueList || !reporterIssueList)) return <ActivityIndicator style={[{ marginTop: 10 }]} />;
 
   return (
     <>
@@ -42,6 +38,7 @@ function Content() {
       <IssuesList
         assigneeIssueList={assigneeIssueList}
         reporterIssueList={reporterIssueList}
+        issueControls={issueControls}
       />
     </>
   );

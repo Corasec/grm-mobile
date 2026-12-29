@@ -1,4 +1,4 @@
-import UserAvatar from '@muhzi/react-native-user-avatar';
+import UserAvatar from '../../../../components/UserAvatar/UserAvatar';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
@@ -15,7 +15,8 @@ import {
   isCommittee,
   isFacilitator,
 } from '../../../../utils/account';
-import { appVersion } from '../../../../utils/appVersion';
+import { displayVersion } from '../../../../utils/appVersion';
+import { isActivityLogEnabled } from '../../../../utils/activityLog';
 import { colors } from '../../../../utils/colors';
 import ProfileItem from '../components/ProfileItem';
 import SmallCard from '../components/SmallCard';
@@ -119,15 +120,20 @@ function Content({ issues, session, profile, department, statuses }) {
         </TouchableOpacity>
       )}
       <View style={styles.containerA}>
-        <Button color={colors.primary} icon="key-outline" onPress={() => navigation.navigate('ChangePassword')}>
+        <Button textColor={colors.primary} icon="key-outline" onPress={() => navigation.navigate('ChangePassword')}>
           {i18n.t('change_password')}
         </Button>
-        <Button color={colors.primary} onPress={() => dispatch(logout())}>
+        {isActivityLogEnabled() ? (
+          <Button testID="open-activity-log" textColor={colors.primary} icon="text-box-search-outline" onPress={() => navigation.navigate('ActivityLog')}>
+            {i18n.t('activity_log')}
+          </Button>
+        ) : null}
+        <Button textColor={colors.primary} onPress={() => dispatch(logout())}>
           {i18n.t('logout')}
         </Button>
       </View>
       {/* App and local database versions, for support */}
-      <Text style={{ textAlign: 'center', color: colors.secondary, fontSize: 12, marginBottom: 16 }}>{appVersion}</Text>
+      <Text style={{ textAlign: 'center', color: colors.secondary, fontSize: 12, marginBottom: 16 }}>{displayVersion()}</Text>
     </View>
   );
 }

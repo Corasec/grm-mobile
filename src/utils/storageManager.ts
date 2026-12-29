@@ -1,4 +1,3 @@
-import { enablePromise } from 'react-native-sqlite-storage';
 import { hasUnsyncedChanges } from '@nozbe/watermelondb/sync';
 import SQLiteAdapter from '@nozbe/watermelondb/adapters/sqlite';
 import schema from '../migrations/appSchema';
@@ -18,11 +17,10 @@ import { IssueCitizenGroupLocalModel } from '../models/issues/IssueCitizenGroup'
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Database } from '@nozbe/watermelondb';
-import { deleteAsync, documentDirectory } from 'expo-file-system';
+import { deleteAsync, documentDirectory } from 'expo-file-system/legacy';
 import { INITIAL_DATA_FETCHED_STORAGE_KEY } from './constants';
 
 const DB_NAME = 'grm-db';
-enablePromise(true);
 
 class DatabaseService {
   database: Database | null = null; // 💡 Store the database instance here
@@ -94,6 +92,11 @@ export async function purgeLocalData(): Promise<void> {
     await deleteAsync(`${documentDirectory}issues`, { idempotent: true }).catch(() => undefined);
   }
   await AsyncStorage.removeItem(INITIAL_DATA_FETCHED_STORAGE_KEY);
+  // Next synchronisation: everything received again, the screens read the server meanwhile
+  await AsyncStorage.multiRemove(['issue-sync-cursor', 'issue-sync-references-version']).catch(() => undefined);
+  const { setScreensReadThePhone } = require('../services/shared/readMode');
+  setScreensReadThePhone(false);
+  require('../services/shared/SyncService').syncServiceInstance?.stopTimers?.();
 }
 
 export const storeData = async (key, value) => {

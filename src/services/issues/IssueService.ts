@@ -7,11 +7,14 @@ import { TABLE_NAMES } from '../../migrations/tableName';
 import { Syncable } from '../shared/types';
 import { OfflinePaginatedListRequestControls } from '../shared/types';
 import { LocalGetAllEventInfo } from '../../repositories/shared/BaseLocalRepository';
+import { Q } from '@nozbe/watermelondb';
+import { databaseServiceInstance } from '../../utils/storageManager';
+import { pushWithStatusSteps } from './issueStatusSteps';
 
 const localRepository = new IssueLocalRepository();
 const remoteRepository = new IssueRemoteRepository();
 
-const issueService = new BaseService<Issue>(localRepository, remoteRepository);
+const issueService = new BaseService<Issue>(localRepository, remoteRepository, { synced: true });
 
 export async function fetchIssueList(endpointType: string, fetchAll: boolean = false, extraQueries: any[] | null = null, searchTerm: string | null = null): Promise<Issue[] | null> {
   try {
@@ -29,6 +32,19 @@ export async function fetchIssueList(endpointType: string, fetchAll: boolean = f
     return issueList;
   } catch (error) {
     console.error('Error syncing issues:', error);
+  }
+}
+
+/** Issues recorded on the phone and not sent to the server yet (WatermelonDB status "created"). */
+export async function fetchUnsentLocalIssues(): Promise<Issue[]> {
+  try {
+    const database = databaseServiceInstance.database;
+    if (!database) return [];
+    const rows = await database.get(TABLE_NAMES.issue).query(Q.where('_status', 'created')).fetch();
+    return rows.map((row: any) => localRepository.fromLocalToRemote(row));
+  } catch (error) {
+    console.error('Error reading unsent issues:', error);
+    return [];
   }
 }
 
@@ -74,7 +90,6 @@ export async function updateIssue(issue: Issue): Promise<Issue | null> {
 }
 
 export const reporterIssueListSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) => issueService.pushChanges({ changes, lastPulledAt }),
   pullChanges: ({ tableName, lastPulledAt }) =>
     issueService.pullChanges({
       tableName,
@@ -82,11 +97,28 @@ export const reporterIssueListSyncable: Syncable = {
       endPointType: 'reporter',
       forceFetchAllPages: true,
     }),
+  pushCreate: (raw, overrides) => issueService.pushCreate(raw, overrides),
+  pushUpdate: (raw) =>
+    pushWithStatusSteps(
+      raw,
+      (changed) => issueService.pushUpdate(changed),
+      (id, statusId) => remoteRepository.update(id, { status: { id: statusId } } as any),
+      localStatuses
+    ),
+  fetchOne: (id) => issueService.fetchOne(id),
+  toLocal: (item) => issueService.toLocal(item),
   tableName: TABLE_NAMES.issue,
 };
 
+/** Statuses kept on the phone (configuration list). */
+async function localStatuses() {
+  const database = databaseServiceInstance.database;
+  if (!database) return [];
+  const rows = await database.get(TABLE_NAMES.issueStatus).query().fetch();
+  return rows.map((row: any) => ({ ...row._raw, id: row.id }));
+}
+
 export const assigneeIssueListSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) => new Promise((res, reject) => res()),
   pullChanges: ({ tableName, lastPulledAt }) =>
     issueService.pullChanges({
       tableName,

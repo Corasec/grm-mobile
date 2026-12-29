@@ -4,7 +4,6 @@ import { colors } from '../../../../utils/colors';
 import { Button, IconButton } from "react-native-paper";
 const { width  } = Dimensions.get("screen");
 import { i18n } from "../../../../translations/i18n";
-import { Audio } from "expo-av";
 import { useState } from "react";
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -91,13 +90,13 @@ const AddAttachmentCard = ({ theme, onAttachmentChange }) => {
           {i18n.t('step_2_upload_attachment')}
         </Button>
         <View style={styles.iconButtonStyle}>
-          <IconButton icon="camera" color={colors.primary} size={24} onPress={openCamera} />
+          <IconButton icon="camera" iconColor={colors.primary} size={24} onPress={openCamera} />
         </View>
         {!showRecordingCard && (
           <View style={styles.iconButtonStyle}>
             <IconButton
               icon="microphone"
-              color={colors.primary}
+              iconColor={colors.primary}
               size={24}
               onPress={() => setShowRecordingCard(!showRecordingCard)}
             />

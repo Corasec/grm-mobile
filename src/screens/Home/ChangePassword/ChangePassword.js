@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
+import FieldLabel from '../../../components/FieldLabel/FieldLabel';
 import { changePassword } from '../../../services/authService';
 import { i18n } from '../../../translations/i18n';
 import { colors } from '../../../utils/colors';
@@ -47,25 +48,28 @@ function ChangePassword() {
   };
 
   const field = (name, label) => (
-    <TextInput
+    <>
+      <FieldLabel>{label}</FieldLabel>
+      <TextInput
       theme={theme}
       mode="outlined"
-      label={label}
+      accessibilityLabel={label}
       value={form[name]}
       onChangeText={update(name)}
       secureTextEntry={hidden}
       autoCapitalize="none"
       autoCorrect={false}
       style={styles.input}
-      right={<TextInput.Icon name={hidden ? 'eye-off-outline' : 'eye-outline'} onPress={() => setHidden(!hidden)} />}
-    />
+      right={<TextInput.Icon icon={hidden ? 'eye-off-outline' : 'eye-outline'} onPress={() => setHidden(!hidden)} />}
+      />
+    </>
   );
 
   if (success) {
     return (
       <View style={styles.container}>
         <Text style={styles.success}>{i18n.t('password_change_done')}</Text>
-        <Button mode="contained" color={colors.primary} onPress={() => navigation.goBack()}>
+        <Button mode="contained" buttonColor={colors.primary} onPress={() => navigation.goBack()}>
           {i18n.t('back')}
         </Button>
       </View>
@@ -82,7 +86,7 @@ function ChangePassword() {
         {error && <Text style={styles.error}>{error}</Text>}
         <Button
           mode="contained"
-          color={colors.primary}
+          buttonColor={colors.primary}
           onPress={submit}
           loading={loading}
           disabled={loading}

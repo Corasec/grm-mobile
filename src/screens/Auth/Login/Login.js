@@ -7,8 +7,10 @@ import {
   TouchableWithoutFeedback,
   KeyboardAvoidingView,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { ActivityIndicator, Button, TextInput } from 'react-native-paper';
+import FieldLabel from '../../../components/FieldLabel/FieldLabel';
 import { useDispatch } from 'react-redux';
 import { Controller, useForm } from 'react-hook-form';
 import { login } from '../../../store/ducks/authentication.duck';
@@ -96,7 +98,10 @@ function Login()
   });
 
   return (
+    // Android resizes the window for the keyboard (adjustResize, edge-to-edge): a keyboard-avoiding
+    // view there moved the form a second time, out of sight. It is only used on iOS.
     <ScrollView
+      keyboardShouldPersistTaps="handled"
       style={{
         backgroundColor: 'white',
         flex: 1,
@@ -105,7 +110,7 @@ function Login()
       }}
       contentContainerStyle={{ flexGrow: 1 }}
     >
-      <KeyboardAvoidingView style={styles.containerView} behavior="position">
+      <KeyboardAvoidingView style={styles.containerView} behavior={Platform.OS === 'ios' ? 'position' : undefined}>
         <View style={{ alignItems: 'center', justifyContent: 'center' }}>
           {/* <MapBg */}
           {/*  width={220} */}
@@ -136,20 +141,20 @@ function Login()
         </View>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
           <View style={styles.loginScreenContainer}>
-            <KeyboardAvoidingView style={styles.containerView} behavior="padding">
+            <KeyboardAvoidingView style={styles.containerView} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
               <View style={styles.formContainer}>
-                <View style={{ borderRadius: 10, marginBottom: 16 }}>
+                <View style={{ marginBottom: 16 }}>
+                  <FieldLabel>{i18n.t('email')}</FieldLabel>
                   <Controller
                     control={control}
                     render={({ onChange, onBlur, value }) => (
                       <TextInput
                         theme={theme}
                         autoCapitalize="none"
-                        label={i18n.t('email')}
+                        accessibilityLabel={i18n.t('email')}
                         mode="outlined"
-                        labelColor="#dedede"
                         style={styles.loginFormTextInput}
-                        left={<TextInput.Icon name="account" color="#24c38b" />}
+                        left={<TextInput.Icon icon="account" color="#24c38b" />}
                         onBlur={onBlur}
                         onChangeText={(value) => onChange(value)}
                         value={value}
@@ -169,19 +174,19 @@ function Login()
                     defaultValue=""
                   />
                   {errors.email && <Text style={styles.errorText}>{errors.email.message}</Text>}
+                  <FieldLabel>{i18n.t('password')}</FieldLabel>
                   <Controller
                     control={control}
                     render={({ onChange, onBlur, value }) => (
                       <TextInput
                         theme={theme}
                         mode="outlined"
-                        placeholderColor="#dedede"
-                        label={i18n.t('password')}
+                        accessibilityLabel={i18n.t('password')}
                         style={styles.loginFormTextInput}
                         left={
                           <TextInput.Icon
                             onPress={() => setIsPasswordSecure(!isPasswordSecure)}
-                            name={isPasswordSecure ? 'eye-off-outline' : 'eye-outline'}
+                            icon={isPasswordSecure ? 'eye-off-outline' : 'eye-outline'}
                             color="#24c38b"
                           />
                         }
@@ -225,7 +230,7 @@ function Login()
                   },
                 ]}
                 onPress={handleSubmit(onLoginPress)}
-                color="white"
+                textColor="white"
               >
                 {i18n.t('connect')}
               </Button>

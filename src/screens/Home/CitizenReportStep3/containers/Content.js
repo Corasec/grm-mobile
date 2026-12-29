@@ -93,11 +93,12 @@ function Content({ issue, session, profile }) {
       updated_date: new Date().toISOString(),
       resolution_days: 0,
       resolution_date: '',
-      intake_date: issue.date,
+      // Date skipped at step 2: received today
+      intake_date: issue.date ?? new Date().toISOString(),
       ongoing_issue: issue.ongoingEvent,
       comments: [],
       contact_method: issue.methodOfContact,
-      contact_information: issue.contactInfo,
+      contact_information: issue.contactInfo ?? '',
     };
 
     setSubmitting(true);
@@ -169,6 +170,18 @@ function Content({ issue, session, profile }) {
               : '--'}
           </Text>
         </View>
+
+        <View>
+          <Text style={styles.stepSubtitle}>{i18n.t('location')}</Text>
+          <Text style={styles.stepDescription}>{issue.issueLocation?.name ?? '--'}</Text>
+        </View>
+
+        {issue.locationDescription ? (
+          <View testID="summary-location-details">
+            <Text style={styles.stepSubtitle}>{i18n.t('location_details')}</Text>
+            <Text style={styles.stepDescription}>{issue.locationDescription}</Text>
+          </View>
+        ) : null}
 
         <View>
           <Text style={styles.stepSubtitle}>{i18n.t('step_3_field_title_2')}</Text>

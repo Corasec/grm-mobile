@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as IssueService from '../../services/issues/IssueService';
 import type { Issue } from '../../models/issues/Issue';
 import { useDatabase } from '@nozbe/watermelondb/react';
@@ -7,6 +7,9 @@ import { TABLE_NAMES } from '../../migrations/tableName';
 import { useNetInfo } from '@react-native-community/netinfo';
 import { removeDuplicatesOptimized } from '../../utils/utils';
 import { Q } from '@nozbe/watermelondb';
+import { syncServiceInstance } from '../../services/shared/SyncService';
+import { isReportedBy, mergeUnsentReportedIssues } from '../../utils/reportedIssues';
+import { screensReadThePhone } from '../../services/shared/readMode';
 
 const PAGE_SIZE = 20
 const INITIAL_PREV_PAGE = 0
@@ -80,6 +83,8 @@ export function useIssue(fetchIssues: boolean = true)  {
   }, [searchTerm, reporterIssueList, assigneeIssueList]);
 
   useEffect(() => {
+    if (!fetchIssues) return;
+    let reloadTimer: ReturnType<typeof setTimeout> | null = null;
     const issuesCollection = database.get(TABLE_NAMES.issue);
 
     const subscription = issuesCollection
@@ -90,19 +95,24 @@ export function useIssue(fetchIssues: boolean = true)  {
           for (const item of data) {
             const changed = item?._raw?._changed;
             if (typeof changed === 'string' && changed.trim() !== '') {
-              refetch();
-              break; // Only refetch once per change event
+              // Reload in place, grouped: the lists stay on screen (no spinner, the tab chosen stays)
+              if (reloadTimer) clearTimeout(reloadTimer);
+              reloadTimer = setTimeout(() => reloadListsRef.current?.(), 1500);
+              break; // Only once per change event
             }
           }
         }
       });
 
     return () => {
+      if (reloadTimer) clearTimeout(reloadTimer);
       subscription.unsubscribe();
     };
   }, [database]);
 
   useEffect(() => {
+    // useIssue(false): actions only (create, update), the lists are not downloaded
+    if (!fetchIssues) return;
     if (assigneeIssueList === undefined) {
       fetchAssigneeIssueList(searchTerm);
     }
@@ -119,34 +129,76 @@ export function useIssue(fetchIssues: boolean = true)  {
     setResolvedOfflinePaginationHasStarted(false);
   };
 
+  // The phone holds every issue followed: the whole list is read at once (no pages), so that the
+  // order chosen on screen (utils/issueOrder) covers all of it. Otherwise pages of the server.
+  const wholeListOnPhone = (term: string | null) => !term && screensReadThePhone();
+
+  const loadAssigneeList = async (term: string | null = null): Promise<Issue[]> => {
+    const issuesList =
+      (await IssueService.fetchIssueList('assignee', wholeListOnPhone(term), [Q.where('assignee', Q.notEq('null'))], term)) ?? [];
+    return issuesList.filter((issue) =>
+      issue.assignee
+        ? session.user_id == issue?.assignee?.id || session.user_id == issue.assignee
+        : false
+    );
+  };
+
+  // Server list (or phone list offline) + the issues recorded on the phone and not sent yet
+  const loadReporterList = async (term: string | null = null): Promise<Issue[]> => {
+    const issuesList = (await IssueService.fetchIssueList('reporter', wholeListOnPhone(term), null, term)) ?? [];
+    const own = issuesList.filter((issue) => isReportedBy(issue, session.user_id));
+    if (term) return own;
+    return mergeUnsentReportedIssues(own, await IssueService.fetchUnsentLocalIssues(), session.user_id);
+  };
+
+  // Lists reloaded in place (they stay on screen meanwhile): after each synchronisation and after
+  // a change saved on the phone
+  const mountedRef = useRef(true);
+  useEffect(() => () => {
+    mountedRef.current = false;
+  }, []);
+  const lastLoadRef = useRef(0);
+  const reloadLists = async () => {
+    lastLoadRef.current = Date.now();
+    try {
+      const [assigned, reported] = await Promise.all([loadAssigneeList(searchTerm), loadReporterList(searchTerm)]);
+      if (!mountedRef.current) return;
+      // First pages again: the following ones can be loaded anew
+      setEndOfReportedListReached(false);
+      setEndOfAssigneeListReached(false);
+      setEndOfResolvedListReached(false);
+      setAssigneeIssueList(assigned);
+      setReporterIssueList(reported);
+    } catch (error) {
+      console.error('Error refreshing the issue lists', error);
+    }
+  };
+  const reloadListsRef = useRef(reloadLists);
+  reloadListsRef.current = reloadLists;
+
+  /** Back on the screen of the lists: reloaded when the last load is older than minAgeMs. */
+  const reloadIfOlderThan = useCallback((minAgeMs: number) => {
+    if (Date.now() - lastLoadRef.current < minAgeMs) return;
+    reloadListsRef.current();
+  }, []);
+
+  useEffect(() => {
+    if (!fetchIssues) return;
+    return syncServiceInstance.onSyncFinished(() => reloadListsRef.current());
+  }, [fetchIssues]);
+
   const fetchAssigneeIssueList = async (searchTerm: string | null = null) => {
+    lastLoadRef.current = Date.now();
     setLoading(true);
     if (!assigneeIssueList) {
-      const issuesList = await IssueService.fetchIssueList('assignee',
-        false,
-        [Q.where('assignee', Q.notEq('null'))],
-        searchTerm
-      );
-      const filteredList = issuesList.filter((issue) =>
-        issue.assignee
-          ? session.user_id == issue?.assignee?.id || session.user_id == issue.assignee
-          : false
-      );
-      setAssigneeIssueList(filteredList);
-
+      setAssigneeIssueList(await loadAssigneeList(searchTerm));
     }
   };
 
   const fetchReporterIssueList = async (searchTerm = null) => {
     setLoading(true);
     if (!reporterIssueList) {
-      const issuesList = await IssueService.fetchIssueList('reporter', searchTerm);
-      const filteredList = issuesList.filter((issue) =>
-        issue.reporter
-          ? session.user_id == issue?.reporter?.id || session.user_id == issue.reporter
-          : false
-      );
-      setReporterIssueList(filteredList);
+      setReporterIssueList(await loadReporterList(searchTerm));
     }
   };
 
@@ -163,7 +215,7 @@ export function useIssue(fetchIssues: boolean = true)  {
   }
 
   const fetchMoreReporterIssuesList = async (completeList?: Issue[]) => {
-    if (endOfReportedListReached) {
+    if (endOfReportedListReached || wholeListOnPhone(searchTerm)) {
       return;
     }
 
@@ -265,7 +317,7 @@ export function useIssue(fetchIssues: boolean = true)  {
   };
 
   const fetchMoreAssigneeIssuesList = async (completeList?: Issue[]) => {
-    if (endOfAssigneeListReached) {
+    if (endOfAssigneeListReached || wholeListOnPhone(searchTerm)) {
       return;
     }
 
@@ -413,6 +465,7 @@ export function useIssue(fetchIssues: boolean = true)  {
     fetchMoreReporterIssueList: fetchMoreReporterIssuesList,
     fetchMoreAssigneeIssueList: fetchMoreAssigneeIssuesList,
     fetchMoreResolvedIssueList: fetchMoreResolvedIssueList,
-    fetchTrackingCodeIssueList: fetchTrackingCodeIssueList
+    fetchTrackingCodeIssueList: fetchTrackingCodeIssueList,
+    reloadIfOlderThan,
   };
 }

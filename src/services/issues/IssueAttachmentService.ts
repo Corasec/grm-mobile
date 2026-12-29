@@ -1,4 +1,4 @@
-import { BaseService, CreatedResponseWithBackendId, WatermelonId } from '../shared/BaseService';
+import { BaseService } from '../shared/BaseService';
 import { TABLE_NAMES } from "../../migrations/tableName";
 import { IssueAttachment, IssueAttachmentLocalModel } from "../../models/issues/IssueAttachment";
 import { IssueAttachmentLocalRepository } from "../../repositories/local/issues/IssueAttachmentLocalRepository";
@@ -11,13 +11,12 @@ import {
   copyAsync,
   makeDirectoryAsync,
   documentDirectory,
-} from 'expo-file-system';
-import { SyncStatus } from '@nozbe/watermelondb/Model';
+} from 'expo-file-system/legacy';
 
 const localRepository = new IssueAttachmentLocalRepository();
 const remoteRepository = new IssueAttachmentRemoteRepository();
 
-const issueAttachmentService = new BaseService<IssueAttachment>(localRepository, remoteRepository);
+const issueAttachmentService = new BaseService<IssueAttachment>(localRepository, remoteRepository, { synced: true });
 
 // Ensure local copy exists; if not and online, download using backend-supplied signed URL getter
 async function ensureLocalFile(record: IssueAttachmentLocalModel) {
@@ -134,14 +133,10 @@ export async function refetchAttachment(attachmentId: string) {
 }
 
 export const issueAttachmentSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) =>
-    issueAttachmentService.pushChanges({ changes, lastPulledAt }),
-  pullChanges: ({ tableName, lastPulledAt, forceFetchAllPages, parentChanges }) =>
-    issueAttachmentService.pullChanges({ tableName, lastPulledAt, forceFetchAllPages, parentChanges }),
+  // Steps and files of an issue (read for each issue changed on the server)
+  fetchChildren: (parentId) => issueAttachmentService.fetchChildren(parentId),
+  toLocal: (item, parentId) => issueAttachmentService.toLocal(item, parentId),
+  syncKey: 'attachments',
+  pushCreate: (raw, overrides) => issueAttachmentService.pushCreate(raw, overrides),
   tableName: TABLE_NAMES.issueAttachment,
-  replaceParentIds: (
-    idsToReplace: [CreatedResponseWithBackendId, WatermelonId][],
-    status?: SyncStatus
-  ) =>
-    issueAttachmentService.replaceParentIdProperty(idsToReplace as any, status) as any,
 };

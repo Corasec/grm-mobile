@@ -1,10 +1,11 @@
 import { DatabaseProvider } from '@nozbe/watermelondb/react';
 import { createStackNavigator } from '@react-navigation/stack';
 import React, { useEffect } from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { AppState, Dimensions, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
-import { useDispatch, useSelector } from 'react-redux';
+import { shallowEqual, useDispatch, useSelector } from 'react-redux';
 import CustomLoadingSpinner from '../components/CustomLoadingSpinner/CustomLoadingSpinner';
+import TrainingBanner, { isTrainingProfile } from '../components/TrainingBanner/TrainingBanner';
 import HomeRouter from '../screens/Home';
 import { fetchMobileProfile } from '../services/authService';
 import { fetchAdministrativeRegions } from '../services/issues/AdministrativeRegionService';
@@ -17,7 +18,9 @@ import { INITIAL_DATA_FETCHED_STORAGE_KEY } from '../utils/constants';
 import { hasMobileAccountType } from '../utils/account';
 import { databaseServiceInstance, getData, hasUnsentLocalChanges, storeData } from '../utils/storageManager';
 import { onSessionRejected } from '../utils/session';
-import notifee, { EventType } from '@notifee/react-native';
+import { showToast } from '../utils/utils';
+import { refusalText } from '../utils/syncRefusals';
+import * as Notifications from 'expo-notifications';
 import { useNavigation } from '@react-navigation/native';
 import { clearAttention, refreshAttention } from '../services/attentionService';
 
@@ -39,15 +42,17 @@ const PrivateRoutes = () => {
   const [dbReady, setDbReady] = React.useState(!!databaseServiceInstance.database);
   const [profileLoaded, setProfileLoaded] = React.useState(false);
   const [profileError, setProfileError] = React.useState<Error | null>(null);
-  const { profile } = useSelector((state: any) => state.get('authentication').toObject());
+  // shallowEqual: re-rendered only when the session changes, not on every change of the app state
+  const { profile } = useSelector((state: any) => state.get('authentication').toObject(), shallowEqual);
   const navigation = useNavigation<any>();
 
   // "To handle" list and phone notifications: recomputed after each synchronisation and at start;
-  // cleared at logout (nothing of the account stays planned on the phone).
+  // cleared at logout (nothing of the account stays planned on the phone). The reminders are asked
+  // to the server after a complete synchronisation only, not after each sending of a save.
   useEffect(() => {
     if (!dbReady) return;
     refreshAttention();
-    const stopListening = syncServiceInstance.onSyncFinished(() => refreshAttention());
+    const stopListening = syncServiceInstance.onSyncFinished((mode) => refreshAttention(mode === 'full'));
     return stopListening;
   }, [dbReady]);
 
@@ -60,18 +65,19 @@ const PrivateRoutes = () => {
     if (!dbReady) return;
     const openAttention = () => navigation.navigate('Main', { screen: 'Home', params: { screen: 'Attention' } });
     let cancelled = false;
-    notifee
-      .getInitialNotification()
+    // Opened by tapping a notification (app closed or in the background)
+    Notifications.getLastNotificationResponseAsync()
       .then((initial) => {
-        if (initial && !cancelled) setTimeout(openAttention, 500);
+        if (initial && !cancelled) {
+          Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+          setTimeout(openAttention, 500);
+        }
       })
       .catch(() => undefined);
-    const stop = notifee.onForegroundEvent(({ type }) => {
-      if (type === EventType.PRESS) openAttention();
-    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(() => openAttention());
     return () => {
       cancelled = true;
-      stop();
+      subscription.remove();
     };
   }, [dbReady]);
 
@@ -117,6 +123,15 @@ const PrivateRoutes = () => {
     }
   };
 
+  // What the server did not take from this phone: told once, the issue list keeps showing it
+  useEffect(
+    () =>
+      syncServiceInstance.onRefusals((refusals) => {
+        refusals.forEach((refusal) => showToast(refusalText(refusal)));
+      }),
+    []
+  );
+
   useEffect(() => {
     const loadProfile = async () => {
       await loadMobileProfile();
@@ -153,8 +168,9 @@ const PrivateRoutes = () => {
       // const SYNC_INTERVAL_MS = 1.5 * 60 * 1000; // 1.5 minutes
       // const SYNC_INTERVAL_MS = 7000;
       // const SYNC_INTERVAL_MS = 20000000000000; //
+      // Nothing when a synchronisation already ran meanwhile (back to the app, a screen, a save)
       syncAllInterval = setInterval(() => {
-        syncServiceInstance.syncAll();
+        syncServiceInstance.syncIfOlderThan(SYNC_INTERVAL_MS - 30 * 1000).catch(() => undefined);
       }, SYNC_INTERVAL_MS);
     }
 
@@ -163,6 +179,20 @@ const PrivateRoutes = () => {
         clearInterval(syncAllInterval);
       }
     };
+  }, [dbReady]);
+
+  // Back to the app (after a phone call, another app, the screen off): synchronise at once rather
+  // than wait for the next round, so the lists and the issue screens are up to date
+  useEffect(() => {
+    if (!dbReady) return undefined;
+    let lastState = AppState.currentState;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (lastState.match(/inactive|background/) && state === 'active') {
+        syncServiceInstance.syncIfOlderThan(60 * 1000).catch(() => undefined);
+      }
+      lastState = state;
+    });
+    return () => subscription.remove();
   }, [dbReady]);
 
   // Account deactivated in the dashboard or token deleted: block the app without deleting anything
@@ -209,7 +239,7 @@ const PrivateRoutes = () => {
         <Button
           theme={theme}
           style={[styles.reloadButton, { backgroundColor: '#24c38b' }]}
-          color="white"
+          textColor="white"
           loading={retrying}
           disabled={retrying}
           onPress={retrySession}
@@ -220,7 +250,7 @@ const PrivateRoutes = () => {
         <Button
           theme={theme}
           style={[styles.reloadButton, { backgroundColor: colors.lightgray }]}
-          color="white"
+          textColor="white"
           onPress={() => {
             setSessionRejected(false);
             dispatch(logout());
@@ -256,7 +286,7 @@ const PrivateRoutes = () => {
                   backgroundColor: '#24c38b',
                 },
               ]}
-              color="white"
+              textColor="white"
               onPress={() => {
                 setProfileError(null);
                 setProfileLoaded(false);
@@ -274,7 +304,7 @@ const PrivateRoutes = () => {
                   backgroundColor: colors.lightgray,
                 },
               ]}
-              color="white"
+              textColor="white"
               onPress={() => dispatch(logout())}
             >
               {i18n.t('logout')}
@@ -299,6 +329,7 @@ const PrivateRoutes = () => {
 
   return (
     <DatabaseProvider database={databaseServiceInstance.database}>
+      <TrainingBanner active={isTrainingProfile(profile)}>
       <Stack.Navigator>
         {/* //* Home */}
         <Stack.Screen
@@ -312,6 +343,7 @@ const PrivateRoutes = () => {
       the bottom tab navigator, meaning any view which doesn't display the tabs
       at the bottom of the screen. */}
       </Stack.Navigator>
+      </TrainingBanner>
     </DatabaseProvider>
   );
 };

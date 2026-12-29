@@ -3,13 +3,9 @@
     "name": "MGP-BJ",
     "description": "Mécanisme de Gestion de Plainte",
     "slug": "grm",
-    "version": "2.0.4",
+    "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
     "updates": {
       "fallbackToCacheTimeout": 0
     },
@@ -26,7 +22,7 @@
       "bundleIdentifier": "com.setcobj.grmapp"
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 35,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -55,10 +51,18 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ffffff",
+          "image": "./assets/icon.png",
+          "imageWidth": 120
+        }
+      ],
       "expo-location",
       "expo-image-picker",
       [
-        "expo-av",
+        "expo-audio",
         {
           "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone."
         }
@@ -68,11 +72,14 @@
       "expo-secure-store",
       "./plugins/withReleaseSigning",
       "./plugins/withNotificationIcon",
+      "./plugins/withLightTheme",
       [
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "# React Native libraries without rules of their own: kept whole (reflection, JNI)\n-keep class com.nozbe.watermelondb.** { *; }\n-keep class com.reactnativecommunity.asyncstorage.** { *; }\n-keep class com.reactcommunity.rndatetimepicker.** { *; }\n-keep class com.reactnativecommunity.netinfo.** { *; }\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class org.linusu.** { *; }\n-keep class com.reactnativepagerview.** { *; }\n-keep class com.th3rdwave.safeareacontext.** { *; }\n# Readable stack traces in the crash screen and the activity log\n-keepattributes SourceFile,LineNumberTable"
           },
           "ios": {
             "infoPlist": {
@@ -82,12 +89,18 @@
             }
           }
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-asset"
     ],
     "extra": {
       "eas": {
         "projectId": "504abdaf-f635-4f75-935c-5c96d4a482b8"
-      }
-    }
+      },
+      "activityLog": false
+    },
+    "userInterfaceStyle": "light"
   }
 }

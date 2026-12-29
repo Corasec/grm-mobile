@@ -166,7 +166,7 @@ function Content({ eadl, phase }) {
       <FAB
         style={styles.fab}
         icon="plus"
-        small
+        size="small"
         color={'white'}
         onPress={() => console.log('Pressed')}
       />

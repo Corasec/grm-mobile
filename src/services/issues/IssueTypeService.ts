@@ -8,7 +8,7 @@ import { Syncable } from '../shared/types';
 const localRepository = new IssueTypeLocalRepository();
 const remoteRepository = new IssueTypeRemoteRepository();
 
-const issueTypeService = new BaseService<IssueType>(localRepository, remoteRepository);
+const issueTypeService = new BaseService<IssueType>(localRepository, remoteRepository, { reference: true });
 
 export async function fetchIssueTypesList(): Promise<IssueType[] | null> {
   try {
@@ -19,8 +19,6 @@ export async function fetchIssueTypesList(): Promise<IssueType[] | null> {
 }
 
 export const issueTypeSyncable: Syncable = {
-  pushChanges: ({ changes, lastPulledAt }) =>
-    issueTypeService.pushChanges({ changes, lastPulledAt }),
   pullChanges: ({ tableName, lastPulledAt }) => issueTypeService.pullChanges({ tableName, lastPulledAt }),
   tableName:  TABLE_NAMES.issueType,
 };

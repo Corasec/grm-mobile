@@ -2,13 +2,24 @@ import React from 'react';
 import renderer, { act } from 'react-test-renderer';
 import IssueListView from './IssueListView';
 
+jest.mock('../../../../services/shared/SyncService', () => ({
+  syncServiceInstance: {
+    syncAll: jest.fn().mockResolvedValue(undefined),
+    onSyncFinished: jest.fn(() => () => undefined),
+    getIssueRefusalByTrackingCode: jest.fn((code) => (code === 'R' ? { message: 'Lieu interdit' } : null)),
+  },
+}));
+
 jest.mock('@react-navigation/native', () => ({
   useNavigation: jest.fn(),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]),
 }));
+
+jest.mock('../../../../utils/storageManager', () => ({ databaseServiceInstance: { database: null } }));
 
 jest.mock('../../../../translations/i18n', () => ({
   i18n: {
-    t: (key) => {
+    t: (key, params) => {
       const map = {
         label_reference: 'Ref',
         days_ago: 'days ago',
@@ -18,6 +29,7 @@ jest.mock('../../../../translations/i18n', () => ({
         resolved: 'Resolved',
         no_results: 'No results found',
       };
+      if (key === 'issue_refused_by_server') return `Refused: ${params.message}`;
       return map[key] || key;
     },
   },
@@ -95,8 +107,18 @@ describe('IssueListView', () => {
   });
 
   it('renders without crashing', () => {
-    const tree = render(defaultProps).toJSON();
-    expect(tree).toMatchSnapshot();
+    // No snapshot: the pull-to-refresh control of the list cannot be serialised by the test renderer
+    const tree = render(defaultProps);
+    expect(tree.root.findByProps({ bounces: true }).props.onRefresh).toEqual(expect.any(Function));
+  });
+
+  it('synchronises when the list is pulled down', async () => {
+    const { syncServiceInstance } = require('../../../../services/shared/SyncService');
+    const tree = render(defaultProps);
+    await act(async () => {
+      await tree.root.findByProps({ bounces: true }).props.onRefresh();
+    });
+    expect(syncServiceInstance.syncAll).toHaveBeenCalledTimes(1);
   });
 
   it('shows empty state when no issues', () => {
@@ -179,5 +201,46 @@ describe('IssueListView', () => {
         merge: true,
       });
     }
+  });
+
+  it('marks an issue not assigned yet, and one not sent yet', () => {
+    const reporterIssueList = [
+      makeIssue({ id: '1', tracking_code: 'A', assignee: null }),
+      makeIssue({ id: '2', tracking_code: 'B', assignee: null, pending_upload: true }),
+      makeIssue({ id: '3', tracking_code: 'C' }),
+    ];
+    const tree = render({ ...defaultProps, reporterIssueList });
+    expect(tree.root.findAllByProps({ testID: 'issue-not-assigned' }).filter((n) => typeof n.type === 'string')).toHaveLength(1);
+    expect(tree.root.findAllByProps({ testID: 'issue-pending-upload' }).filter((n) => typeof n.type === 'string')).toHaveLength(1);
+  });
+
+  it('shows why the server refused an issue not sent yet', () => {
+    const reporterIssueList = [makeIssue({ id: '4', tracking_code: 'R', assignee: null, pending_upload: true })];
+    const tree = render({ ...defaultProps, reporterIssueList });
+    const marker = tree.root.findAllByProps({ testID: 'issue-pending-upload' }).filter((n) => typeof n.type === 'string')[0];
+    expect(marker.props.children).toBe('Refused: Lieu interdit');
+  });
+
+  it('lists the issues to handle first, the closed ones at the bottom, by last activity then by intake date', async () => {
+    const AsyncStorage = require('@react-native-async-storage/async-storage');
+    await AsyncStorage.clear();
+    const reporterIssueList = [
+      makeIssue({ id: 'closed', status: statuses[1], intake_date: '2025-03-01', updated_date: '2025-03-02' }),
+      makeIssue({ id: 'old-worked', intake_date: '2025-01-01', updated_date: '2025-03-10' }),
+      makeIssue({ id: 'new', intake_date: '2025-02-01', updated_date: '2025-02-01' }),
+      makeIssue({ id: 'rejected', status: statuses[2], intake_date: '2025-01-05', updated_date: '2025-01-05' }),
+    ];
+    let tree;
+    await act(async () => {
+      tree = renderer.create(<IssueListView {...defaultProps} reporterIssueList={reporterIssueList} />);
+    });
+    const ids = () => tree.root.findByProps({ bounces: true }).props.data.map((i) => i.id);
+    expect(ids()).toEqual(['old-worked', 'new', 'closed', 'rejected']);
+
+    await act(async () => {
+      tree.root.findAllByProps({ testID: 'issue-order-intake' })[0].props.onPress();
+    });
+    expect(ids()).toEqual(['new', 'old-worked', 'closed', 'rejected']);
+    expect(await AsyncStorage.getItem('issue-list-order')).toBe('intake');
   });
 });

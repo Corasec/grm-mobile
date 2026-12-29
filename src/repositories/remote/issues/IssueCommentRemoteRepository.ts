@@ -56,6 +56,8 @@ class IssueCommentRemoteRepository extends BaseRemoteRepository<IssueComment> {
       return localInstance;
     } catch (error) {
       console.error('Error creating issue comment at remote', error.message);
+      // The synchronisation needs to know why (network or refusal by the server)
+      throw error;
     }
   }
 
@@ -79,7 +81,8 @@ class IssueCommentRemoteRepository extends BaseRemoteRepository<IssueComment> {
     
     const params: Record<string, string> = {};
     const _url = `/issues/${parentId}/comments/`;
-    const pageParam = page ?? 1;
+    // page counts from 0 (local paging); no page given = the first one
+    const pageParam = page ?? 0;
     const pageSizeParam = limit ?? 20;
 
     params.page = String(pageParam + 1); // incremented by 1 due to local paging which starts at 0

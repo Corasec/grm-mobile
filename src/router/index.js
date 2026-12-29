@@ -12,9 +12,9 @@ import {
   Poppins_400Regular_Italic,
   useFonts,
 } from "@expo-google-fonts/poppins";
-import { syncServiceInstance } from "../services/shared/SyncService";
 import { initialSync, isSyncInitialized } from "../utils/networkMonitor";
 import { databaseServiceInstance } from "../utils/storageManager";
+import { logScreen } from "../utils/activityWatchers";
 
 const Router = ({ theme }) => {
   const dispatch = useDispatch();
@@ -75,9 +75,10 @@ const Router = ({ theme }) => {
 
     const subscription = AppState.addEventListener('change', handleAppStateChange);
 
+    // The tables synchronised stay registered (initialSync, once per app run): removing them here
+    // left the synchronisation empty after the error screen remounted the app
     return () => {
       subscription.remove();
-      syncServiceInstance.removeAll()
     };
 
   }, []);
@@ -92,7 +93,7 @@ const Router = ({ theme }) => {
   if (loading || !fontsLoaded) return <View />;
 
   return (
-    <NavigationContainer theme={theme || DefaultTheme}>
+    <NavigationContainer theme={theme || DefaultTheme} onStateChange={logScreen}>
       { session ? <PrivateRoutes /> : <PublicRoutes /> }
     </NavigationContainer>
   );

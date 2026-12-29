@@ -4,13 +4,15 @@ import { useSelector } from 'react-redux';
 import CustomLoadingSpinner from '../../../components/CustomLoadingSpinner/CustomLoadingSpinner';
 import { useIssue } from '../../../hooks/issues/useIssue';
 import { useIssueStatus } from '../../../hooks/issues/useIssueStatus';
+import { useLiveIssue } from '../../../hooks/issues/useLiveIssue';
 import Content from './containers/Content';
 import { styles } from './IssueActions.styles';
 
 function IssueActions({ route, navigation }) {
   const { params } = route;
   const { issueStatusList, loading: statusListLoading, getStatus } = useIssueStatus();
-  const { updateIssue } = useIssue();
+  const { updateIssue } = useIssue(false);
+  const issue = useLiveIssue(params.item);
   const [loading, setLoading] = useState<boolean>(false);
   const customStyles = styles();
   const { session, profile } = useSelector((state) => state.get('authentication').toObject());
@@ -35,7 +37,7 @@ function IssueActions({ route, navigation }) {
         loading={loading}
         session={session}
         profile={profile}
-        currentIssue={params.item}
+        currentIssue={issue}
         navigation={navigation}
         statuses={issueStatusList}
         updateIssue={updateIssue}

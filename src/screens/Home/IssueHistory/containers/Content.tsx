@@ -4,29 +4,29 @@ import {
   Text,
   FlatList,
   TouchableOpacity,
-  KeyboardAvoidingView,
   Platform,
-  TouchableWithoutFeedback,
-  Keyboard,
   ActivityIndicator,
   Image,
 } from 'react-native';
 import moment from 'moment';
 import { styles } from './Content.styles';
 import { i18n } from '../../../../translations/i18n';
-import { Button, Dialog, Paragraph, Portal, Divider, TextInput } from 'react-native-paper';
-import { useIssueStatus } from '../../../../hooks/issues/useIssueStatus';
-import { isIssueClosed } from '../../../../utils/issueStatus';
+import { Button, Dialog, Paragraph, Portal, Divider } from 'react-native-paper';
 import { colors } from '../../../../utils/colors';
 import ImagePreviewCard from '../../CitizenReportStep2/containers/ImagePreviewCard';
+import ImageViewer from '../../../../components/ImageViewer/ImageViewer';
 import { useIssueComments } from '../../../../hooks/issues/useIssueComments';
 import { useDispatch, useSelector } from 'react-redux';
-import { IssueComment } from '../../../../models/issues/IssueComment';
 import RecordingCard from '../../GRM/components/RecordingCard';
-import { Icon } from 'react-native-elements';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import { setNewCommentsFlag } from '../../../../store/ducks/global.duck';
 import { useIssueAttachments } from '../../../../hooks/issues/useIssueAttachments';
-import { filesOfStep, isAudioFile, newStepClientId } from '../../../../utils/stepFiles';
+import { filesOfStep, isAudioFile } from '../../../../utils/stepFiles';
+import { useFocusEffect } from '@react-navigation/native';
+import { syncServiceInstance } from '../../../../services/shared/SyncService';
+import { historyAuthor } from '../../../../utils/historyAuthor';
+import SendStateIcon from '../../../../components/SendStateIcon/SendStateIcon';
+import { stepRefusalText } from '../../../../utils/syncRefusals';
 
 // Where a file can be shown from: signed server link, downloaded copy or local file not sent yet
 const fileUri = (file) => file?.file ?? (file?.local_url ? file.local_url : file?.url);
@@ -51,18 +51,12 @@ function Content({ issue }) {
     createIssueComment,
     refreshComments,
   } = useIssueComments(issue.id);
+  // Read only: the issue is handled from the "Actions" tab only
   // Files of the issue, shown under the step they document
   const { issueAttachmentsList, reloadAttachments } = useIssueAttachments(String(issue.id));
-  const { profile, session } = useSelector((state: any) => state.get('authentication').toObject());
-  const { issueStatusList } = useIssueStatus();
-  // A resolved or rejected issue can no longer receive comments (the server refuses them too)
-  const closed = isIssueClosed(issue.status, issueStatusList ?? []);
   const { newCommentsFlag } = useSelector((state) => state.get('global').toObject());
   const dispatch = useDispatch()
   
-  const [commentText, setCommentText] = useState('');
-
-  const commentInputRef = useRef(null);
   const commentsListRef = useRef(null);
   const loadMoreTriggeredRef = useRef(false);
 
@@ -94,6 +88,9 @@ function Content({ issue }) {
     [hasMore, loadingMore, loading, loadMore]
   );
 
+  // Photo tapped in the history: shown full screen, it can be enlarged there
+  const [enlargedUri, setEnlargedUri] = useState<string | null>(null);
+
   // Thumbnails of the photos, icons for recordings and documents
   const renderStepFiles = (files) => {
     if (!files.length) return null;
@@ -118,9 +115,11 @@ function Content({ issue }) {
               }}
             >
               {!audio && uri ? (
-                <Image source={{ uri }} style={{ width: 56, height: 56 }} resizeMode="cover" />
+                <TouchableOpacity onPress={() => setEnlargedUri(uri)} testID="history-photo">
+                  <Image source={{ uri }} style={{ width: 56, height: 56 }} resizeMode="cover" />
+                </TouchableOpacity>
               ) : (
-                <Icon name={audio ? 'microphone' : 'file'} type="font-awesome" size={22} color={colors.primary} />
+                <FontAwesome name={audio ? 'microphone' : 'file'} size={22} color={colors.primary} />
               )}
             </View>
           );
@@ -136,35 +135,21 @@ function Content({ issue }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 5 }}>
             <View style={styles.greenCircle} />
             <View>
-              <Text style={styles.radioLabel}>{item.user?.name ?? item.name}</Text>
+              <Text style={styles.radioLabel}>{historyAuthor(item)}</Text>
             </View>
           </View>
           <Text style={styles.stepNote} numberOfLines={2}>
             {item.comment}
           </Text>
-          <Text style={styles.dateLabel}>{moment(item.due_date).format('LLL')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={styles.dateLabel}>{moment(item.due_date).format('LLL')}</Text>
+            {/* Not on the server yet (sent in the background), or refused by it */}
+            <SendStateIcon pending={!!item.pending_upload} refusalText={stepRefusalText(item)} />
+          </View>
           {renderStepFiles(filesOfStep(item, issueAttachmentsList))}
         </TouchableOpacity>
       </View>
     );
-  };
-
-  const onPressSend = async () => {
-    if (commentText.length === 0) return;
-    const newComment: IssueComment = {
-      id: undefined,
-      client_id: newStepClientId(),
-      parent_id: String(issue.id),
-      user: { id: session.user_id, name: profile?.user?.name },
-      comment: commentText,
-      due_date: new Date().toISOString(),
-      created_date: new Date().toISOString(),
-      updated_date: new Date().toISOString(),
-    };
-    await createIssueComment(newComment);
-    setCommentText('');
-    commentInputRef.current?.blur();
-    setTimeout(() => commentsListRef.current?.scrollToIndex({ index: 0, animated: true }), 500);
   };
 
   const handleReloadComments = useCallback(async () => {
@@ -176,12 +161,33 @@ function Content({ issue }) {
     }, 400);
   }, [issue.id]);
 
+  // Automatic reload: in place, without moving the list nor touching the global state
+  const reloadQuietly = useCallback(() => {
+    refreshComments();
+    reloadAttachments();
+  }, [issue.id]);
+
+  // Up to date each time the tab is shown (after an action on the "Actions" tab) and after each
+  // synchronisation (steps sent, assignment or escalation made by the server)
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      reloadQuietly();
+    }, [reloadQuietly])
+  );
+  useEffect(() => syncServiceInstance.onSyncFinished(() => reloadQuietly()), [reloadQuietly]);
+
   //Modal, Messages List and Comment Input
   return (
     <View style={styles.container}>
+      <ImageViewer uri={enlargedUri} visible={!!enlargedUri} onClose={() => setEnlargedUri(null)} />
       <Portal>
         <Dialog visible={showDialog} onDismiss={_hideDialog}>
-          <Dialog.Title>{selected?.name}</Dialog.Title>
+          <Dialog.Title>{selected ? historyAuthor(selected) : ''}</Dialog.Title>
           <Dialog.Content>
             <Paragraph>{selected?.comment}</Paragraph>
             <View>
@@ -235,11 +241,7 @@ function Content({ issue }) {
           </Dialog.Actions>
         </Dialog>
       </Portal>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1 }}
-      >
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+      <View style={{ flex: 1 }}>
           <View style={{ flex: 1, justifyContent: 'space-around' }}>
             {issueCommentsList?.length > 0 ? (
               <FlatList
@@ -276,13 +278,8 @@ function Content({ issue }) {
                   paddingHorizontal: 24,
                 }}
               >
-                <Icon
-                  type="ionicon"
-                  name={
-                    Platform.OS === 'ios'
-                      ? 'chatbubble-ellipses-outline'
-                      : 'chatbubble-ellipses-outline'
-                  }
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
                   size={48}
                   color={colors.primary}
                   style={{ marginBottom: 16 }}
@@ -318,13 +315,7 @@ function Content({ issue }) {
               }}
               style={styles.floatingButton}
             >
-              <Icon
-                type="ionicon"
-                style={{ marginTop: 2 }}
-                color={colors.white}
-                size={20}
-                name={Platform.OS === 'ios' ? 'chevron-down' : 'chevron-down'}
-              />
+              <Ionicons style={{ marginTop: 2 }} color={colors.white} size={20} name="chevron-down" />
             </TouchableOpacity>
 
             {/* Added Reload Comments Button */}
@@ -346,42 +337,8 @@ function Content({ issue }) {
               </TouchableOpacity>
             )}
 
-            {closed ? (
-              <Text style={{ paddingBottom: 10, textAlign: 'center', color: colors.secondary }}>
-                {i18n.t('issue_closed_no_more_comments')}
-              </Text>
-            ) : (
-            <View style={{ paddingBottom: 10 }}>
-              <TextInput
-                theme={theme}
-                returnKeyType="done"
-                onSubmitEditing={onPressSend}
-                autoCapitalize="sentences"
-                label={'Comment'}
-                mode="flat"
-                style={{
-                  borderRadius: 20,
-                  backgroundColor: colors.white,
-                  fontSize: 14,
-                  color: colors.secondary,
-                }}
-                onFocus={() =>
-                  setTimeout(
-                    () => commentsListRef.current?.scrollToIndex({ index: 0, animated: true }),
-                    400
-                  )
-                }
-                blurOnSubmit
-                ref={commentInputRef}
-                right={<TextInput.Icon onPress={onPressSend} name="send" color={colors.primary} />}
-                onChangeText={setCommentText}
-                value={commentText}
-              />
-            </View>
-            )}
           </View>
-        </TouchableWithoutFeedback>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }

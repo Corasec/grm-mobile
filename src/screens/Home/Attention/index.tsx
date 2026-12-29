@@ -152,7 +152,7 @@ export default function Attention() {
             {(section as Section).title} ({section.data.length})
           </Text>
           {(section as Section).action && (
-            <Button compact color={colors.primary} onPress={(section as Section).action}>
+            <Button compact textColor={colors.primary} onPress={(section as Section).action}>
               {i18n.t('attention_mark_all_seen')}
             </Button>
           )}

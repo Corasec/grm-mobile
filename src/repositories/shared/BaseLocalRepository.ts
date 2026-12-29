@@ -288,6 +288,8 @@ export abstract class BaseLocalRepository<T> {
               }
 
               Object.keys(newEntry).forEach((key) => {
+                // Not given: the column keeps its default (an undefined value was sent as a missing field)
+                if (newEntry[key] === undefined) return;
                 // Check if the value is an object (and not null or an array)
                 if (
                   newEntry[key] &&

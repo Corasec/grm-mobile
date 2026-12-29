@@ -1,3 +1,4 @@
+import DismissKeyboard from '../../../../components/DismissKeyboard/DismissKeyboard';
 import React from 'react';
 import { Text } from 'react-native';
 import { Portal, Dialog, Paragraph, Button, TextInput } from 'react-native-paper';
@@ -43,6 +44,7 @@ const RecordResolutionDialog = ({
   return (
     <Portal>
       <Dialog visible={recordResolutionDialog} onDismiss={_hideRecordResolutionDialog}>
+        <DismissKeyboard>
         <Dialog.Content>
           {!recordedResolution ? (
             <Paragraph>{i18n.t('summarize_resolution')}</Paragraph>
@@ -114,6 +116,7 @@ const RecordResolutionDialog = ({
             </Button>
           </Dialog.Actions>
         )}
+        </DismissKeyboard>
       </Dialog>
     </Portal>
   );
